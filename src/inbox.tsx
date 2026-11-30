@@ -20,6 +20,8 @@ import {
 import {
   agentLabel,
   buildInboxView,
+  converses,
+  defaultAgent,
   listedInboxRows,
   type InboxOpenSessionState,
 } from "./inbox-model.js";
@@ -885,12 +887,7 @@ function ConnectedInbox({
     });
     if (!openConversation) {
       const agent = connection.capabilities.has(agentSessionWrite)
-        ? agents.find(
-            (item) =>
-              item.sessionOperations.includes("agent.read") &&
-              item.sessionOperations.includes("agent.send") &&
-              item.sessionOperations.includes("agent.manage"),
-          )
+        ? defaultAgent(agents)
         : undefined;
       if (agent) void startConversation(agent.agentId);
       else {
@@ -1045,12 +1042,7 @@ function ConnectedInbox({
   const canCreateAgent = connection?.capabilities.has(agentManage) ?? false;
   const canWriteAgent =
     connection?.capabilities.has(agentSessionWrite) ?? false;
-  const conversationAgents = agents.filter(
-    (agent) =>
-      agent.sessionOperations.includes("agent.read") &&
-      agent.sessionOperations.includes("agent.send") &&
-      agent.sessionOperations.includes("agent.manage"),
-  );
+  const conversationAgents = agents.filter(converses);
   const startAgent: AppAgent | undefined =
     conversationAgents.find(
       (agent) => agent.agentId === (startAgentId ?? agentFilterId),

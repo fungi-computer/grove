@@ -314,6 +314,15 @@ type PreviewFork = Readonly<{
 }>;
 
 /** Real Parakeet consumes this read-only Session; no replacement timeline. */
+/**
+ * The starter Agent's own look: not the default Shiitake's colours, so a
+ * proof can tell the Agent's chosen avatar from a seeded one.
+ */
+export const starterAgentAvatar = {
+  ...seededAvatar("shiitake"),
+  appearance: { cap: "#d9822b", capSpot: "#fbe3c4" },
+};
+
 function previewSession(
   sessionId: string,
   status: PreviewStatus,
@@ -1117,13 +1126,37 @@ function previewSession(
     return Promise.resolve({ status: "accepted", commandId });
   }
 
+  const firstReply = {
+    id: "first-reply",
+    sequence: 1,
+    commandId: null,
+    value: {
+      role: "assistant",
+      api: "pi",
+      provider: "camel",
+      model: "auto",
+      content: [{ type: "text", text: "Hello." }],
+      stopReason: "stop",
+      timestamp: Date.now(),
+      usage: {
+        input: 1,
+        output: 1,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 2,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+    },
+  } satisfies SessionSnapshot["messages"][number];
+
   function replyInInbox(input: PromptCommand): Promise<Accepted> {
     if (withdrawnRequests.has(input.requestId))
       return Promise.reject(new Error("Request was withdrawn"));
-    const reply = snapshot.messages.find(
-      (message) => message.value.role === "assistant",
-    );
-    if (reply?.value.role !== "assistant")
+    // A new Team's first conversation is empty, so its reply is the plain one.
+    const reply =
+      snapshot.messages.find((message) => message.value.role === "assistant") ??
+      firstReply;
+    if (reply.value.role !== "assistant")
       throw new Error("Stable inbox fixture needs an assistant reply");
     const workId = `preview-${input.requestId}`;
     admittedRequests.set(input.requestId, workId);
@@ -1210,7 +1243,11 @@ function previewSession(
           return accepted;
         });
       if (modelsQueue) return admitQueued(input);
-      if (scenario === "stable-inbox" || scenario === "two-frames")
+      if (
+        scenario === "stable-inbox" ||
+        scenario === "two-frames" ||
+        scenario === "starter"
+      )
         return replyInInbox(input);
     }
     return previewCommand(input);
@@ -1315,12 +1352,15 @@ export function createGroveFixture(
   openBilling: () => Promise<void> = () => Promise.resolve(),
   /** Whether Model keys in this host connects a model, as a real key does. */
   keyConnects = false,
+  /** The Team's first Computer waits behind this many starts, itself included. */
+  computerQueue?: number,
 ) {
+  const initialVisibility = (): "hidden" | "visible" => "visible";
   const appContext = store({
     computerId: null,
     focus: { editing: false, surface: null },
     openRequest,
-    visibility: "visible" as const,
+    visibility: initialVisibility(),
     // A host that publishes setup says whether a model is connected.
     ...(models !== undefined && {
       setup: {
@@ -1328,6 +1368,9 @@ export function createGroveFixture(
         media: models,
         git: "unknown" as const,
         terminal: "unknown" as const,
+        ...(computerQueue !== undefined && {
+          computer: { state: "queued" as const, position: computerQueue },
+        }),
       },
     }),
   });
@@ -1540,7 +1583,7 @@ export function createGroveFixture(
     agents.splice(0, agents.length, {
       agentId: "shiitake",
       name: "Shiitake",
-      avatar: seededAvatar("shiitake"),
+      avatar: starterAgentAvatar,
       sessionOperations,
     });
   const now = Date.now();
@@ -1947,7 +1990,20 @@ export function createGroveFixture(
             Number.isInteger(index) ? previewStatus(agentId, index) : "idle",
             scenario,
             (state, at) => {
-              const current = memberInbox.current(agentId, sessionId);
+              const current =
+                memberInbox.current(agentId, sessionId) ??
+                // The owner adds a new Team's first conversation to its inbox
+                // when the first turn starts.
+                (scenario === "starter"
+                  ? ({
+                      agentId,
+                      sessionId,
+                      title: "New conversation",
+                      createdAt: at,
+                      lastActivityAt: at,
+                      state: "running",
+                    } satisfies MemberInboxSession)
+                  : undefined);
               if (!current || current.state === "unavailable") return;
               const changed = { ...current, state, lastActivityAt: at };
               memberInbox.push([
@@ -2051,6 +2107,10 @@ export function createGroveFixture(
   return {
     connection: scenario === "disconnected" ? null : connection,
     services,
+    /** What the host tells the frame about whether it can be seen. */
+    setVisibility: (visibility: "hidden" | "visible") => {
+      appContext.update({ ...appContext.get(), visibility });
+    },
     updateOpenRequest: (next: AppOpenRequest | null) => {
       appContext.update({ ...appContext.get(), openRequest: next });
     },

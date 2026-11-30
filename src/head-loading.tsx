@@ -1,5 +1,6 @@
 import { AgentHead, ShiitakeAvatar } from "@fungi.computer/parakeet";
 import type { AppAgent } from "@fungi.computer/agar/agents";
+import { useFloatingChat } from "./floating-chat.js";
 
 /**
  * The widget's one loading state: a head, thinking, where the greeting's head
@@ -15,13 +16,14 @@ export function HeadLoading({
   agent?: AppAgent | undefined;
   message: string;
 }) {
+  const floating = useFloatingChat();
   return (
     <div
       className="m-auto flex flex-col items-center gap-sm text-center"
       data-head-loading
       role="status"
     >
-      {agent === undefined ? (
+      {floating ? null : agent === undefined ? (
         <ShiitakeAvatar
           className="chat-gill-hero size-[72px] shrink-0"
           state={{ activity: "thinking", expression: "normal" }}

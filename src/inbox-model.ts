@@ -319,6 +319,22 @@ export function sessionKey(agentId: string, sessionId: string): string {
   return `${agentId}\u0000${sessionId}`;
 }
 
+/** Whether the member can read, send to and manage the Agent's conversations. */
+export function converses(agent: AppAgent): boolean {
+  return (
+    agent.sessionOperations.includes("agent.read") &&
+    agent.sessionOperations.includes("agent.send") &&
+    agent.sessionOperations.includes("agent.manage")
+  );
+}
+
+/** The Team owner's default Agent: the starter, or the first one they own. */
+export function defaultAgent(
+  agents: readonly AppAgent[],
+): AppAgent | undefined {
+  return agents.find(converses);
+}
+
 export function agentLabel(agent: AppAgent): string {
   return agent.name;
 }

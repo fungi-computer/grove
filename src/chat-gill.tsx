@@ -16,6 +16,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@fungi.computer/caps/components/dropdown-menu";
+import { Status } from "@fungi.computer/caps/components/status";
+import { computerQueueNotice } from "@fungi.computer/agar/computer-contracts";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { AgentHead, useComposer } from "@fungi.computer/parakeet";
@@ -39,6 +41,14 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import {
+  chatStatusIds,
+  FloatingChatContext,
+  floatingStatusItems,
+  newConversationOption,
+  useFloatingChat,
+  type FloatingStatus,
+} from "./floating-chat.js";
 import { HeadLoading } from "./head-loading.js";
 import {
   StartingConversation,
@@ -57,7 +67,12 @@ import {
   withAgentClient,
   type InboxServices,
 } from "./inbox.js";
-import { agentLabel, buildInboxView } from "./inbox-model.js";
+import {
+  agentLabel,
+  buildInboxView,
+  defaultAgent,
+  isUnseen,
+} from "./inbox-model.js";
 import { useInboxData } from "./queries.js";
 import { firstSessionRequestId } from "./first-session.js";
 import { useWebsiteInbox } from "./website-inbox.js";
@@ -101,6 +116,17 @@ export type ChatGillProps = Readonly<{
   credit?: string | undefined;
   /** Open the host's payment sheet over the dashboard. */
   openFunding?: (() => void) | undefined;
+  /**
+   * The host floats this chat and draws the Agent's avatar and the header
+   * actions itself, so the widget leaves its own header and avatars out.
+   */
+  floating?: boolean | undefined;
+  /**
+   * The host mounted the floating chat collapsed. It counts as seen only once
+   * the host has hidden it and shown it again, so a collapsed reload never
+   * records a visit in the moment before the host's first visibility report.
+   */
+  collapsed?: boolean | undefined;
 }>;
 
 type OpenParams = Extract<
@@ -134,8 +160,67 @@ const subscribeNothing = (): (() => void) => () => undefined;
 
 export function ChatGillApp(props: ChatGillProps): React.JSX.Element {
   return (
-    <ChatGill key={JSON.stringify(queryKeys.of(props.connection))} {...props} />
+    <FloatingChatContext.Provider value={props.floating === true}>
+      <ChatGill
+        key={JSON.stringify(queryKeys.of(props.connection))}
+        {...props}
+      />
+    </FloatingChatContext.Provider>
   );
+}
+
+/**
+ * What a floating host draws for this chat, told through the status items:
+ * the Agent's activity, name and avatar for its button and header, when the
+ * conversation last settled so its dot can show, and the header's actions.
+ */
+function useFloatingStatus({
+  connection,
+  enabled,
+  status,
+  onOpenInGrove,
+  onNewConversation,
+}: {
+  connection: AppRoot | null;
+  enabled: boolean;
+  status: FloatingStatus;
+  onOpenInGrove: () => void;
+  onNewConversation: () => void;
+}) {
+  const actions = useRef({ onOpenInGrove, onNewConversation });
+  actions.current = { onOpenInGrove, onNewConversation };
+  const ui = connection?.ui ?? null;
+  useEffect(() => {
+    if (!enabled || ui === null) return;
+    return ui.onStatusAction((action) => {
+      if (action.itemId === chatStatusIds.openInGrove)
+        actions.current.onOpenInGrove();
+      else if (
+        action.itemId === chatStatusIds.options &&
+        action.optionId === newConversationOption
+      )
+        actions.current.onNewConversation();
+      else return false;
+      return true;
+    });
+  }, [enabled, ui]);
+  const { agentId, activity, unread, canOpenGrove, canStart } = status;
+  useEffect(() => {
+    if (!enabled || ui === null) return;
+    void ui
+      .reportStatus(
+        floatingStatusItems({
+          agentId,
+          activity,
+          unread,
+          canOpenGrove,
+          canStart,
+        }),
+      )
+      .catch((cause: unknown) => {
+        console.error("Grove chat widget could not report its status", cause);
+      });
+  }, [enabled, ui, agentId, activity, unread, canOpenGrove, canStart]);
 }
 
 /** The room the greeting needs for its large head; a shorter tile drops the head. */
@@ -166,6 +251,7 @@ function useShorterThan(limit: number) {
 /** The persona chips and greeting an empty conversation shows. */
 function ChatGillEmpty({ agent }: { agent: AppAgent | undefined }) {
   const composer = useComposer();
+  const floating = useFloatingChat();
   const [space, short] = useShorterThan(heroHeight);
   const name = agent === undefined ? "your Agent" : agentLabel(agent);
   return (
@@ -173,7 +259,7 @@ function ChatGillEmpty({ agent }: { agent: AppAgent | undefined }) {
       ref={space}
       className="chat-gill-empty flex h-full min-h-0 flex-col items-center justify-center gap-md overflow-y-auto px-md py-sm text-center"
     >
-      {agent === undefined || short ? null : (
+      {agent === undefined || short || floating ? null : (
         <AgentHead
           avatar={agent.avatar}
           className="chat-gill-hero"
@@ -221,6 +307,7 @@ function ChatGillConnectModel({
   connection: AppRoot;
 }) {
   const name = agent === undefined ? "your Agent" : agentLabel(agent);
+  const floating = useFloatingChat();
   const [opening, setOpening] = useState(false);
   const [failed, setFailed] = useState(false);
   const addKey = async () => {
@@ -240,7 +327,7 @@ function ChatGillConnectModel({
       className="chat-gill-connect m-auto flex min-h-0 max-w-[24rem] flex-col items-center gap-md overflow-y-auto px-md py-sm text-center"
       data-chat-gill-connect-model
     >
-      {agent === undefined ? null : (
+      {agent === undefined || floating ? null : (
         <AgentHead
           avatar={agent.avatar}
           className="chat-gill-hero"
@@ -284,22 +371,27 @@ function ChatGill({
   services = defaultServices,
   credit,
   openFunding,
+  collapsed = false,
 }: ChatGillProps): React.JSX.Element {
   const queryClient = useQueryClient();
   const appContext = useAppContext(connection);
+  const tabVisible = useTabVisible();
+  // Mounted collapsed: held until the host's first hidden report, so the
+  // default "visible" before it never counts as the person seeing the chat.
+  const [held, setHeld] = useState(collapsed);
+  useEffect(() => {
+    if (appContext?.visibility === "hidden") setHeld(false);
+  }, [appContext?.visibility]);
   // Only a host that says so: one that publishes nothing never shows this.
   const modelsMissing = appContext?.setup?.models === "missing";
+  // The Team's first Computer is waiting for room on a full host.
+  const queuedComputer = appContext?.setup?.computer;
   const { directory, inbox } = useInboxData(connection);
   const websites = useWebsiteInbox(connection, services);
   const commands = useMemo(() => createWhistle(), []);
   const agents = directory.data ?? [];
   // The Team owner's default Agent: the starter, or the first one they own.
-  const agent = agents.find(
-    (item) =>
-      item.sessionOperations.includes("agent.read") &&
-      item.sessionOperations.includes("agent.send") &&
-      item.sessionOperations.includes("agent.manage"),
-  );
+  const agent = defaultAgent(agents);
   const canWrite = connection?.capabilities.has(agentSessionWrite) ?? false;
   const canManage = connection?.capabilities.has(agentManage) ?? false;
   const view = useMemo(
@@ -518,6 +610,72 @@ function ChatGill({
     [connection],
   );
   const canOpenGrove = connection?.capabilities.has(appsOpen) ?? false;
+  const floating = useFloatingChat();
+  const openRow = open
+    ? inbox.items.find(
+        (row) =>
+          !("kind" in row) &&
+          row.agentId === open.agentId &&
+          row.sessionId === open.sessionId,
+      )
+    : undefined;
+  const openState = openRow && "state" in openRow ? openRow.state : undefined;
+  const headAgent = headAgentOf(open, agents) ?? agent;
+  const openUnseen =
+    floating &&
+    openRow !== undefined &&
+    "settledAt" in openRow &&
+    isUnseen(openRow.settledAt, openRow.visitedAt);
+  // Only a chat the person can see is visited: the host hides a collapsed
+  // panel or a covered tile, and a background tab shows nothing, none of which
+  // is the person seeing a reply.
+  const seeing = appContext?.visibility === "visible" && tabVisible && !held;
+  const visitedAgent = open?.agentId;
+  const visitedSession = open?.sessionId;
+  const visitable = openRow !== undefined && openRow.state !== "unavailable";
+  const settledAt =
+    openRow !== undefined && "settledAt" in openRow
+      ? openRow.settledAt
+      : undefined;
+  const visit = inbox.visit;
+  useEffect(() => {
+    if (
+      !seeing ||
+      !visitable ||
+      visitedAgent === undefined ||
+      visitedSession === undefined
+    )
+      return;
+    void visit(visitedAgent, visitedSession).catch((cause: unknown) => {
+      console.error("Grove chat widget could not record its visit", cause);
+    });
+  }, [seeing, visitable, settledAt, visitedAgent, visitedSession, visit]);
+  useFloatingStatus({
+    connection,
+    enabled: floating,
+    status: {
+      // The conversation's Agent, else the default one, so the host can draw it
+      // while setup leaves no conversation open.
+      agentId: headAgent?.agentId,
+      activity:
+        openState === "running"
+          ? "thinking"
+          : openState === "needs_you"
+            ? "speaking"
+            : "idle",
+      // Grove's own durable unseen model: a turn that settled, as a reply or a
+      // failure, after the last visit. Nothing is unread until the row is known.
+      unread: openUnseen,
+      canOpenGrove,
+      canStart: agent !== undefined && canWrite && !creating && !starting,
+    },
+    onOpenInGrove: () => {
+      openInGrove(open === null ? [] : conversationParams(open));
+    },
+    onNewConversation: () => {
+      void startConversation("person");
+    },
+  });
   const onForked = useCallback(
     (sessionId: string) => {
       if (!open || !view) return;
@@ -526,10 +684,6 @@ function ChatGill({
     },
     [inbox.refresh, open, view],
   );
-  const headAgent =
-    (open === null
-      ? undefined
-      : agents.find((item) => item.agentId === open.agentId)) ?? agent;
   // No Agent can reply without a model, so this step comes before any
   // conversation, including one opened before the host published the fact.
   const connectModel =
@@ -628,55 +782,68 @@ function ChatGill({
       className="chat-gill @container/grove relative flex h-dvh min-h-0 flex-col bg-base-100 font-sans text-base-content"
       data-chat-gill
     >
-      <header className="flex flex-none items-center gap-sm border-b border-base-300 px-md py-xs">
-        {headAgent === undefined ? null : (
-          <AgentHead
-            avatar={headAgent.avatar}
-            name={agentLabel(headAgent)}
-            size={20}
-          />
-        )}
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-          {headAgent === undefined ? "Grove" : agentLabel(headAgent)}
-        </span>
-        <Button
-          disabled={!canOpenGrove}
-          size="xs"
-          variant="ghost"
-          onClick={() => {
-            openInGrove(open === null ? [] : conversationParams(open));
-          }}
-        >
-          Open in Grove
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <IconButton
-                aria-label="Conversation options"
-                icon={<Ellipsis />}
-                size="sm"
-              />
-            }
-          />
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              disabled={
-                agent === undefined || !canWrite || creating || starting
+      {floating ? null : (
+        <header className="flex flex-none items-center gap-sm border-b border-base-300 px-md py-xs">
+          {headAgent === undefined ? null : (
+            <AgentHead
+              avatar={headAgent.avatar}
+              name={agentLabel(headAgent)}
+              size={20}
+            />
+          )}
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+            {headAgent === undefined ? "Grove" : agentLabel(headAgent)}
+          </span>
+          <Button
+            disabled={!canOpenGrove}
+            size="xs"
+            variant="ghost"
+            onClick={() => {
+              openInGrove(open === null ? [] : conversationParams(open));
+            }}
+          >
+            Open in Grove
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <IconButton
+                  aria-label="Conversation options"
+                  icon={<Ellipsis />}
+                  size="sm"
+                />
               }
-              onSelect={() => {
-                void startConversation("person");
-              }}
-            >
-              New conversation
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </header>
+            />
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                disabled={
+                  agent === undefined || !canWrite || creating || starting
+                }
+                onSelect={() => {
+                  void startConversation("person");
+                }}
+              >
+                New conversation
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
+      )}
       <section
         aria-label="Conversation"
         className="flex min-h-0 min-w-0 flex-1 flex-col"
       >
+        {queuedComputer === undefined ? null : (
+          // A place in line, never a failure: one short row, no toast.
+          <Status
+            className="min-h-8 min-w-0 flex-none px-md"
+            label={computerQueueNotice(queuedComputer.position)}
+            motion="pulse"
+            role="status"
+            size="compact"
+            tone="info"
+          />
+        )}
         {connectModel ? (
           <ChatGillConnectModel agent={headAgent} connection={connection} />
         ) : starting ? (
@@ -737,4 +904,31 @@ function ChatGill({
       )}
     </main>
   );
+}
+
+/** The Agent the open conversation belongs to. */
+function headAgentOf(
+  open: Readonly<{ agentId: string }> | null,
+  agents: readonly AppAgent[],
+): AppAgent | undefined {
+  return open === null
+    ? undefined
+    : agents.find((item) => item.agentId === open.agentId);
+}
+
+/** Whether the browser tab is showing, so a reply in a background tab is not seen. */
+function useTabVisible(): boolean {
+  const [visible, setVisible] = useState(
+    () => document.visibilityState === "visible",
+  );
+  useEffect(() => {
+    const onChange = () => {
+      setVisible(document.visibilityState === "visible");
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onChange);
+    };
+  }, []);
+  return visible;
 }
