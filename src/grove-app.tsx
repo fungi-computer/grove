@@ -1,15 +1,21 @@
 import { useAppContext } from "@fungi.computer/agar/react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import type { ChatGillProps } from "./chat-gill.js";
 import { FloatingChatContext } from "./floating-chat.js";
 import { HeadLoading } from "./head-loading.js";
-import { InboxApp } from "./inbox.js";
+import { lazyGroveModule, ModuleLoadBoundary } from "./lost-module.js";
 
-// The tile's composer and greeting are only for a surface tile; the full
-// window never loads them.
-const ChatGillApp = lazy(async () => {
+// The full window's Agents, Conversations and dialogs are only for a window
+// (a chat widget never loads them), and the widget's composer and greeting are
+// only for a surface tile (the full window never loads them).
+const InboxApp = lazyGroveModule(async () => {
+  const module = await import("./inbox.js");
+  return module.InboxApp;
+});
+
+const ChatGillApp = lazyGroveModule(async () => {
   const module = await import("./chat-gill.js");
-  return { default: module.ChatGillApp };
+  return module.ChatGillApp;
 });
 
 /**
@@ -44,25 +50,34 @@ export function GroveApp(props: ChatGillProps): React.JSX.Element {
       setCollapsed(requestedCollapsed);
     }
   }, [requested, requestedFloating, requestedCollapsed]);
-  return (gill ?? requested) === "chat" ? (
-    // The same state the tile draws first, so loading it never leaves a blank frame.
-    <Suspense
-      fallback={
-        <FloatingChatContext.Provider value={floating || requestedFloating}>
-          <HeadLoading message="Getting ready…" />
-        </FloatingChatContext.Provider>
-      }
-    >
-      <ChatGillApp
-        {...props}
-        floating={floating || requestedFloating}
-        collapsed={collapsed || requestedCollapsed}
-      />
-    </Suspense>
-  ) : (
-    <InboxApp
-      connection={props.connection}
-      {...(props.services === undefined ? {} : { services: props.services })}
-    />
+  const chat = (gill ?? requested) === "chat";
+  return (
+    <ModuleLoadBoundary>
+      {chat ? (
+        // The same state the tile draws first, so loading it never leaves a blank frame.
+        <Suspense
+          fallback={
+            <FloatingChatContext.Provider value={floating || requestedFloating}>
+              <HeadLoading message="Getting ready…" />
+            </FloatingChatContext.Provider>
+          }
+        >
+          <ChatGillApp
+            {...props}
+            floating={floating || requestedFloating}
+            collapsed={collapsed || requestedCollapsed}
+          />
+        </Suspense>
+      ) : (
+        <Suspense fallback={<HeadLoading message="Getting ready…" />}>
+          <InboxApp
+            connection={props.connection}
+            {...(props.services === undefined
+              ? {}
+              : { services: props.services })}
+          />
+        </Suspense>
+      )}
+    </ModuleLoadBoundary>
   );
 }

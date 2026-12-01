@@ -67,7 +67,7 @@ import {
   SubagentsProjection,
 } from "@fungi.computer/shiitake-extensions/subagents";
 import * as Schema from "effect/Schema";
-import type { InboxServices } from "../src/inbox.js";
+import type { InboxServices } from "../src/conversation.js";
 import { createFixtureMemberInbox } from "./member-inbox-fixture.js";
 import { replayLiveToolOutput } from "./live-tool-output-replay.js";
 

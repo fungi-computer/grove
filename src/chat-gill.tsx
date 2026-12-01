@@ -66,7 +66,7 @@ import {
   sessionCreateRequests,
   withAgentClient,
   type InboxServices,
-} from "./inbox.js";
+} from "./conversation.js";
 import {
   agentLabel,
   buildInboxView,

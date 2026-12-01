@@ -1,5 +1,16 @@
 # @fungi.computer/grove
 
+## 0.31.3
+
+### Patch Changes
+
+- Changes since 0.31.2:
+
+  - fix(grove): keep the boundary's state type inline for fallow
+  - fix(grove): name why the window's code could not load and prove the lazy
+    window alone
+  - perf(grove): load the full window as a lazy chunk so the chat ships less
+
 ## 0.31.2
 
 ### Patch Changes

@@ -1,0 +1,36 @@
+import type { Story, StoryDefault } from "@ladle/react";
+import { useEffect, useRef, useState } from "react";
+import { mountApp } from "@fungi.computer/agar/react";
+import { createQueryClient } from "@fungi.computer/agar/query";
+import { GroveApp } from "../src/grove-app.js";
+import { createGroveFixture } from "./fixtures.js";
+import "@fungi.computer/parakeet/styles.css";
+
+export default { title: "Grove window" } satisfies StoryDefault;
+
+/**
+ * The full window mounted through `GroveApp`, as the real page does, in a story
+ * file that does not import the window itself: its Agents and Conversations
+ * arrive as the lazy chunk they are in the build, so a proof can hold it back.
+ */
+export const ThroughApp: Story = () => {
+  const [fixture] = useState(() =>
+    createGroveFixture("inbox", null, [], undefined, undefined, undefined),
+  );
+  const [queryClient] = useState(createQueryClient);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = root.current;
+    if (!element) throw new Error("Grove window mount is missing");
+    return mountApp(element, { name: "Grove", queryClient }, () => (
+      <GroveApp {...fixture} connection={fixture.connection} />
+    ));
+  }, [fixture, queryClient]);
+  return (
+    <div
+      className="mx-auto h-[calc(100dvh-2*var(--spacing-xl))] min-h-96 w-full max-w-[76rem]"
+      style={{ contain: "layout" }}
+      ref={root}
+    />
+  );
+};
