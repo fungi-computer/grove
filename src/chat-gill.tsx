@@ -75,7 +75,7 @@ import {
 } from "./inbox-model.js";
 import { useInboxData } from "./queries.js";
 import { firstSessionRequestId } from "./first-session.js";
-import { useWebsiteInbox } from "./website-inbox.js";
+import { useWebsiteConversations } from "./website-conversations.js";
 
 /** One opener: the short label on the button, and the full prompt it sends. */
 export type PersonaChip = Readonly<{ label: string; prompt: string }>;
@@ -387,7 +387,7 @@ function ChatGill({
   // The Team's first Computer is waiting for room on a full host.
   const queuedComputer = appContext?.setup?.computer;
   const { directory, inbox } = useInboxData(connection);
-  const websites = useWebsiteInbox(connection, services);
+  const websites = useWebsiteConversations(connection);
   const commands = useMemo(() => createWhistle(), []);
   const agents = directory.data ?? [];
   // The Team owner's default Agent: the starter, or the first one they own.

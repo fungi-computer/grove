@@ -1,5 +1,14 @@
 # @fungi.computer/grove
 
+## 0.31.5
+
+### Patch Changes
+
+- Changes since 0.31.4:
+
+  - perf(grove): read website conversations in the chat without the inbox's
+    reply session
+
 ## 0.31.4
 
 ### Patch Changes

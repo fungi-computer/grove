@@ -14,7 +14,7 @@ import { DataListHeading } from "@fungi.computer/caps/components/data-list";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
 import { Status } from "@fungi.computer/caps/components/status";
 import { Sigil } from "@fungi.computer/sigils";
-import type { WebsiteInboxRow } from "./website-inbox.js";
+import type { WebsiteInboxRow } from "./website-conversations.js";
 import {
   agentLabel,
   inboxStatusCopy,

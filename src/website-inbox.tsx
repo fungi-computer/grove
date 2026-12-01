@@ -1,23 +1,11 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import {
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AppRoot } from "@fungi.computer/agar";
 import {
-  channelsRead,
   channelsPersonalManage,
   type AppWebsiteConversation,
 } from "@fungi.computer/agar/channels";
-import { capabilityQuery, queryKeys } from "@fungi.computer/agar/query";
+import { queryKeys } from "@fungi.computer/agar/query";
 import {
   createConversationOpeningOwner,
   type OpenConversation,
@@ -25,63 +13,20 @@ import {
 } from "@fungi.computer/parakeet/conversation-opening";
 import { showConversationToast } from "./conversation-toast.js";
 import { createWebsiteReplySession } from "./website-reply-session.js";
-
-export type WebsiteInboxRow = Readonly<{
-  bindingId: string;
-  agentId: string;
-  siteLabel: string;
-  conversation: AppWebsiteConversation;
-}>;
+import {
+  useWebsiteConversations,
+  type WebsiteInboxRow,
+} from "./website-conversations.js";
 
 export function useWebsiteInbox(app: AppRoot | null, services: Services) {
-  useSyncExternalStore(
-    (notify) => app?.capabilities.subscribe(notify) ?? (() => undefined),
-    () => app?.capabilities.version ?? 0,
-  );
   const client = useQueryClient();
   const [selection, setSelection] = useState<Readonly<{
     bindingId: string;
     sessionId: string;
   }> | null>(null);
   const [open, setOpen] = useState<OpenConversation | null>(null);
-  const canRead = app?.capabilities.has(channelsRead) === true;
+  const { canRead, rows, loading, failed } = useWebsiteConversations(app);
   const canManage = app?.capabilities.has(channelsPersonalManage) === true;
-  const directory = useQuery({
-    ...capabilityQuery(
-      app,
-      channelsRead,
-      queryKeys.of(app, "websites"),
-      (owner) => owner.list(),
-    ),
-    enabled: canRead,
-  });
-  const websites = canRead ? (directory.data?.websites ?? []) : [];
-  const pages = useQueries({
-    queries: websites.map((site) => ({
-      ...capabilityQuery(
-        app,
-        channelsRead,
-        queryKeys.of(app, "website-conversations", site.bindingId),
-        (owner) => owner.conversations({ bindingId: site.bindingId }),
-      ),
-      enabled: canRead,
-    })),
-  });
-  const rows: WebsiteInboxRow[] = websites
-    .flatMap((site, index) =>
-      (pages[index]?.data?.conversations ?? []).map((conversation) => ({
-        bindingId: site.bindingId,
-        agentId: site.agentId,
-        siteLabel: site.origins
-          .map((origin) => new URL(origin).host)
-          .join(", "),
-        conversation,
-      })),
-    )
-    .sort(
-      (left, right) =>
-        right.conversation.lastEventAt - left.conversation.lastEventAt,
-    );
   const selected = rows.find(
     (row) =>
       row.bindingId === selection?.bindingId &&
@@ -188,10 +133,8 @@ export function useWebsiteInbox(app: AppRoot | null, services: Services) {
     selected,
     session,
     action,
-    loading:
-      canRead && (directory.isPending || pages.some((page) => page.isPending)),
-    failed:
-      canRead && (directory.isError || pages.some((page) => page.isError)),
+    loading,
+    failed,
     clear,
     select: (row: WebsiteInboxRow) => {
       if (!canRead) return;
