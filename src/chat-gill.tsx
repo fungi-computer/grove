@@ -20,7 +20,8 @@ import { Status } from "@fungi.computer/caps/components/status";
 import { computerQueueNotice } from "@fungi.computer/agar/computer-contracts";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
-import { AgentHead, useComposer } from "@fungi.computer/parakeet";
+import { useComposer } from "@fungi.computer/parakeet";
+import { AgentHead } from "./agent-head.js";
 import {
   createConversationView,
   initialViewState,
@@ -61,6 +62,7 @@ import {
 import { showConversationToast } from "./conversation-toast.js";
 import {
   Conversation,
+  preloadConversation,
   defaultServices,
   groveAgentAccess,
   sessionCreateRequests,
@@ -73,7 +75,7 @@ import {
   defaultAgent,
   isUnseen,
 } from "./inbox-model.js";
-import { useInboxData } from "./queries.js";
+import { useConversationData } from "./queries.js";
 import { firstSessionRequestId } from "./first-session.js";
 import { useWebsiteConversations } from "./website-conversations.js";
 
@@ -386,7 +388,7 @@ function ChatGill({
   const modelsMissing = appContext?.setup?.models === "missing";
   // The Team's first Computer is waiting for room on a full host.
   const queuedComputer = appContext?.setup?.computer;
-  const { directory, inbox } = useInboxData(connection);
+  const { directory, inbox } = useConversationData(connection);
   const websites = useWebsiteConversations(connection);
   const commands = useMemo(() => createWhistle(), []);
   const agents = directory.data ?? [];
@@ -394,6 +396,10 @@ function ChatGill({
   const agent = defaultAgent(agents);
   const canWrite = connection?.capabilities.has(agentSessionWrite) ?? false;
   const canManage = connection?.capabilities.has(agentManage) ?? false;
+  useEffect(() => {
+    if (agent && !modelsMissing && services.renderConversation === undefined)
+      preloadConversation();
+  }, [agent, modelsMissing, services.renderConversation]);
   const view = useMemo(
     () =>
       connection === null
@@ -495,17 +501,19 @@ function ChatGill({
         // window, so the two frames never make two Sessions.
         const requestId =
           cause === "auto" && connection.capabilities.has(appStorage)
-            ? await firstSessionRequestId(
+            ? firstSessionRequestId(
                 connection.capabilities.require(appStorage),
                 generate,
               )
-            : generate();
-        const sessionId = await withAgentClient(
-          connection,
-          agent.agentId,
-          services,
-          (client) => client.createSession(requestId),
-        );
+            : Promise.resolve(generate());
+        // The claim and Agent connection are independent. Observe both
+        // immediately, even when either fails before the other has opened.
+        const [, sessionId] = await Promise.all([
+          requestId,
+          withAgentClient(connection, agent.agentId, services, async (client) =>
+            client.createSession(await requestId),
+          ),
+        ]);
         const placed = handOffCreated(
           beginHandoff,
           { agentId: agent.agentId, sessionId },

@@ -31,8 +31,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 /** The host owns directory and inbox data; Query owns their shared lifetime. */
-export function useInboxData(app: AppRoot | null) {
-  const client = useQueryClient();
+export function useConversationData(app: AppRoot | null) {
   const canRead =
     app?.capabilities.has(agentSessionRead) === true ||
     app?.capabilities.has(agentSessionWrite) === true;
@@ -47,8 +46,11 @@ export function useInboxData(app: AppRoot | null) {
   const previousActivity = useRef<{ app: AppRoot; key: string } | null>(null);
   // An Agent can change its own identity during a turn, and a turn ends in a
   // Session state change. The Inbox's pushed state transitions refresh the same
-  // directory Query a person's rename updates; no second cache or polling. A
-  // Session's activity time moves with every message and cannot change an
+  // directory Query a person's rename updates; no second cache or polling.
+  // The first Inbox snapshot can already be past an identity signal that
+  // arrived after the directory read. Refresh once both initial reads settle,
+  // including when the old directory response arrives last. A Session's
+  // activity time moves with every message and cannot change an
   // Agent's identity, so it is not part of the key. The app contract exposes no
   // directory revision to key on instead.
   useEffect(() => {
@@ -56,12 +58,11 @@ export function useInboxData(app: AppRoot | null) {
     const sessions = inbox.items.filter(
       (item): item is MemberInboxSession => !("kind" in item),
     );
-    if (sessions.length === 0) return;
     const key = JSON.stringify(
       sessions.map((item) => [item.agentId, item.sessionId, item.state]),
     );
     const changed =
-      previousActivity.current?.app === app &&
+      previousActivity.current?.app !== app ||
       previousActivity.current.key !== key;
     previousActivity.current = { app, key };
     const knownAgents = new Set(directory.data.map((agent) => agent.agentId));
@@ -75,6 +76,14 @@ export function useInboxData(app: AppRoot | null) {
     inbox.items,
     refetch,
   ]);
+  return { directory, inbox };
+}
+
+/** The full window also owns Agent creation and identity editing. */
+export function useInboxData(app: AppRoot | null) {
+  const { directory, inbox } = useConversationData(app);
+  const client = useQueryClient();
+  const directoryKey = queryKeys.of(app, "agents");
   // The Team Computers New Agent offers, newest first; null when the host
   // makes no creation-time Computer choice.
   const computerChoicesKey = queryKeys.of(app, "agent-computers");

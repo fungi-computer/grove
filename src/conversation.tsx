@@ -28,6 +28,9 @@ const ParakeetConversation = lazyGroveModule(async () => {
   return module.ParakeetConversation;
 });
 
+/** Prepare the conversation UI while the selected Agent's data is loading. */
+export const preloadConversation = ParakeetConversation.preload;
+
 export type InboxServices = Readonly<{
   openAgent: typeof openAppAgent;
   createClient: (

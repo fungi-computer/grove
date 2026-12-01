@@ -21,11 +21,28 @@ class GroveModuleUnavailable extends Error {
 export function lazyGroveModule<Props extends object>(
   load: () => Promise<ComponentType<Props>>,
 ) {
-  return lazy(async () => {
-    const component = await load().catch((cause: unknown) => {
-      throw new GroveModuleUnavailable({ cause });
-    });
-    return { default: component };
+  // Preparation overlaps a download with data reads. Keep failures for the
+  // rendering boundary, including when preparation finishes before mounting.
+  let preparation:
+    | Promise<
+        | { component: ComponentType<Props> }
+        | { failure: GroveModuleUnavailable }
+      >
+    | undefined;
+  const prepare = () =>
+    (preparation ??= load().then(
+      (component) => ({ component }),
+      (cause: unknown) => ({ failure: new GroveModuleUnavailable({ cause }) }),
+    ));
+  const component = lazy(async () => {
+    const result = await prepare();
+    if ("failure" in result) throw result.failure;
+    return { default: result.component };
+  });
+  return Object.assign(component, {
+    preload: () => {
+      void prepare();
+    },
   });
 }
 

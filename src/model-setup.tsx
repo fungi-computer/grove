@@ -3,7 +3,7 @@ import type { AppRoot } from "@fungi.computer/agar";
 import { Button } from "@fungi.computer/caps/components/button";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
-import { ShiitakeAvatar } from "@fungi.computer/parakeet";
+import { ShiitakeAvatar } from "./agent-head.js";
 
 const steps = [
   {

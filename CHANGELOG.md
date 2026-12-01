@@ -1,5 +1,14 @@
 # @fungi.computer/grove
 
+## 0.31.8
+
+### Patch Changes
+
+- Changes since 0.31.7:
+
+  - perf(grove): shorten the first greeting path
+  - fix(grove): reconcile agent names after initial inbox reads
+
 ## 0.31.7
 
 ### Patch Changes
