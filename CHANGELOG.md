@@ -1,5 +1,18 @@
 # @fungi.computer/grove
 
+## 0.31.4
+
+### Patch Changes
+
+- Changes since 0.31.3:
+
+  - fix(deployment): journey finds the busy composer's Queue follow-up button
+  - perf(parakeet): load the composer apart from the conversation so a chat
+    greets lighter
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.19.13
+
 ## 0.31.3
 
 ### Patch Changes
