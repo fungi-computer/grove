@@ -11,6 +11,7 @@ import {
   shownConversation,
   type ConversationTarget,
   type ViewState,
+  type ConversationCodeUnavailable,
 } from "@fungi.computer/parakeet/conversation-view";
 import { HeadLoading } from "./head-loading.js";
 
@@ -48,6 +49,7 @@ export type TargetedDraft = Readonly<{
   requestId: string;
   text: string;
   target?: ConversationTarget | undefined;
+  send?: boolean;
 }>;
 
 /** The draft the open conversation may take, or null when it is for another. */
@@ -84,7 +86,7 @@ export function useStartHandoff({
   onFailed,
 }: {
   state: ViewState;
-  error: string | null;
+  error: string | ConversationCodeUnavailable | null;
   draft: ReturnType<typeof useStartingDraft>;
   onFailed: (text: string, returnedTo: ConversationTarget | null) => void;
 }) {

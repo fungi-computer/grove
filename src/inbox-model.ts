@@ -4,7 +4,7 @@ import type {
   MemberInboxSession,
 } from "@fungi.computer/agar/inbox";
 import type { ParakeetOwnerViewState } from "@fungi.computer/parakeet/headless";
-import type { SessionInboxState } from "@fungi.computer/shiitake/client";
+import type { SessionInboxState } from "@fungi.computer/session-wire";
 
 /** One Session row of the member inbox, with the member's last visit. */
 export type InboxSessionRecord = MemberInboxSession;

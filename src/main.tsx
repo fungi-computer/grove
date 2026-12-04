@@ -1,4 +1,4 @@
-import { mountApp } from "@fungi.computer/agar/react";
+import { mountApp } from "@fungi.computer/agar-browser/react";
 import { createQueryClient } from "@fungi.computer/agar/query";
 import { createElement } from "react";
 import { GroveApp } from "./grove-app.js";

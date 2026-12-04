@@ -1,8 +1,8 @@
-import type { Json } from "@fungi.computer/shiitake/extensions";
+import { type Json } from "@fungi.computer/session-wire/extensions";
 import {
   AcceptedSchema,
   parseSessionSnapshot,
-} from "@fungi.computer/shiitake/client";
+} from "@fungi.computer/session-wire";
 import { almanacContract } from "@fungi.computer/shiitake-extensions/almanac";
 import type { SetupState } from "@fungi.computer/agar";
 import { seededAvatar } from "@fungi.computer/sprite/avatar";
@@ -51,9 +51,9 @@ import type {
   SessionCommand,
   SessionFrame,
   SessionSnapshot,
-  ShiitakeSession,
-} from "@fungi.computer/shiitake/client";
-import type { ModelPreference } from "@fungi.computer/shiitake/model-preference";
+  Session,
+} from "@fungi.computer/session-wire";
+import { type ModelPreference } from "@fungi.computer/session-wire/model-preference";
 import {
   gardenCall,
   gardenExtensionId,
@@ -329,7 +329,7 @@ function previewSession(
   scenario: GroveScenario,
   onTurn?: (state: "running" | "done", at: number) => void,
   fork?: PreviewFork,
-): ShiitakeSession {
+): Session {
   const admittedRequests = new Map<string, string>();
   const withdrawnRequests = new Set<string>();
   let chosenModel: ModelPreference | null = null;
@@ -1942,8 +1942,8 @@ export function createGroveFixture(
   let previewTurns = 0;
   const forkedTranscripts = new Map<string, SessionSnapshot["messages"]>();
   // Two frames of one Grove open the same Session: both see one transcript.
-  const sharedSessions = new Map<string, ShiitakeSession>();
-  const services: InboxServices = {
+  const sharedSessions = new Map<string, Session>();
+  const services = {
     // The real app opens a first conversation by itself; the workbench does too.
     autoOpen: true,
     openAgent: (_capabilities, { agentId }) => {
@@ -2067,7 +2067,7 @@ export function createGroveFixture(
           if (scenario === "two-frames") sharedSessions.set(sharedKey, session);
           // Grove seeds a conversation from its bounded read, then watches;
           // an unreadable Session fails both, as its owner would.
-          const unreadable = (message: string): ShiitakeSession => ({
+          const unreadable = (message: string): Session => ({
             ...session,
             read: () => Promise.reject(new Error(message)),
             watch: () => Promise.reject(new Error(message)),
@@ -2103,7 +2103,7 @@ export function createGroveFixture(
         close: () => Promise.resolve(),
       };
     },
-  };
+  } satisfies InboxServices;
   return {
     connection: scenario === "disconnected" ? null : connection,
     services,

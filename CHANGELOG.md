@@ -1,5 +1,39 @@
 # @fungi.computer/grove
 
+## 0.32.0
+
+### Minor Changes
+
+- Changes since 0.31.14:
+
+  - fix(session-wire): remove shiitake wire re-exports
+  - perf(agar): separate inbox transport from generic queries
+  - feat(session-wire): extract the neutral session transport
+  - fix(grove): keep the lazy client export use explicit
+  - fix(grove): connect while the real client code is loading
+  - fix(grove): derive first-start state and prove production recovery
+  - fix(grove): recover lazy code failures and bind setup to its session
+  - fix(grove): preserve the starting composer for explicit conversations
+  - perf(grove): show setup choices before loading the conversation client
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.0.1
+  - @fungi.computer/agar@0.33.0
+  - @fungi.computer/caps@0.15.1
+  - @fungi.computer/parakeet@0.21.0
+  - @fungi.computer/session-wire@0.0.1
+  - @fungi.computer/shiitake-extensions@0.17.0
+  - @fungi.computer/shiitake@0.25.0
+  - @fungi.computer/knapsack@0.4.46
+
 ## 0.31.14
 
 ### Patch Changes

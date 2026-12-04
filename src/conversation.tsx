@@ -4,28 +4,27 @@ import type {
   AppRoot,
   SetupState,
 } from "@fungi.computer/agar";
-import { readAgentModels } from "./agent-models.js";
-import type { AgentModelList } from "@fungi.computer/shiitake/model-list";
 import type { RowV1 } from "@fungi.computer/gills";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
-import {
-  sessionModelCommandDefinitions,
-  sessionCommandDefinitions,
-  type ParakeetCommandRuntime,
-} from "@fungi.computer/parakeet/headless";
-import { createShiitakeClient } from "@fungi.computer/shiitake/client";
-import { Suspense, useEffect, useRef, useState } from "react";
+import type { ParakeetCommandRuntime } from "@fungi.computer/parakeet/headless";
+import type { createSessionClient } from "@fungi.computer/session-wire";
+import { Suspense, useEffect, useRef } from "react";
 import { HeadLoading } from "./head-loading.js";
-import { lazyGroveModule } from "./lost-module.js";
-import {
-  eventSourceFor,
-  type InboxClient,
-  type OpenConversation,
+import { loadConversationCode } from "@fungi.computer/parakeet/conversation-view";
+import { lazyGroveModule, ModuleLoadBoundary } from "./lost-module.js";
+import type {
+  InboxClient,
+  OpenConversation,
 } from "@fungi.computer/parakeet/conversation-opening";
 
 const ParakeetConversation = lazyGroveModule(async () => {
   const module = await import("./parakeet-conversation.js");
   return module.ParakeetConversation;
+});
+
+const ConversationCommands = lazyGroveModule(async () => {
+  const module = await import("./conversation-commands.js");
+  return module.ConversationCommands;
 });
 
 /** Prepare the conversation UI while the selected Agent's data is loading. */
@@ -34,8 +33,8 @@ export const preloadConversation = ParakeetConversation.preload;
 export type InboxServices = Readonly<{
   openAgent: typeof openAppAgent;
   createClient: (
-    options: Parameters<typeof createShiitakeClient>[0],
-  ) => InboxClient;
+    options: Parameters<typeof createSessionClient>[0],
+  ) => InboxClient | Promise<InboxClient>;
   /** Open a conversation with the first Agent when there is nothing to pick up. */
   autoOpen?: boolean;
   renderConversation?: (
@@ -43,6 +42,7 @@ export type InboxServices = Readonly<{
     composeDraft: Readonly<{
       requestId: string;
       text: string;
+      send?: boolean;
     }> | null,
     onOpen: (target: NonNullable<RowV1["open"]>) => void,
   ) => React.ReactNode;
@@ -50,11 +50,16 @@ export type InboxServices = Readonly<{
 
 export const defaultServices: InboxServices = {
   openAgent: openAppAgent,
-  createClient: createShiitakeClient,
+  createClient: async (options) => {
+    const createClient = await loadConversationCode(async () => {
+      const module = await import("./session-client.js");
+      return module.createSessionClient;
+    });
+    return createClient(options);
+  },
   autoOpen: true,
 };
 
-/** Grove asks its host for these; the host bounds and grants them. */
 /** The Agent operations Grove asks for so it can list Agents and chat with them. */
 export const groveAgentAccess: readonly AgentAccessOperation[] = [
   "agent.list",
@@ -75,19 +80,25 @@ export async function withAgentClient<T>(
   services: InboxServices,
   work: (client: InboxClient) => Promise<T>,
 ): Promise<T> {
+  // The host connection can overlap the first-Session claim without waiting
+  // for client code. It is also owned here if that later download fails.
   const transport = await services.openAgent(app.capabilities, { agentId });
-  const client = services.createClient({
-    baseUrl: transport.baseUrl,
-    eventSource: eventSourceFor(transport.fetch),
-    fetch: transport.fetch,
-  });
+  let client: InboxClient | undefined;
   try {
+    const { eventSourceFor } = await loadConversationCode(
+      () => import("@fungi.computer/parakeet/conversation-opening"),
+    );
+    client = await services.createClient({
+      baseUrl: transport.baseUrl,
+      eventSource: eventSourceFor(transport.fetch),
+      fetch: transport.fetch,
+    });
     return await work(client);
   } finally {
     // Closing a remote Agent capability can remain pending while its host
     // finishes cancelling a request. Do not keep the user's completed action
     // (notably creating a Session) in a loading state for transport cleanup.
-    void Promise.allSettled([client.close(), transport.close()]);
+    void Promise.allSettled([client?.close(), transport.close()]);
   }
 }
 
@@ -107,6 +118,7 @@ export function Conversation({
   opening = false,
   label = "Conversation",
   loadingAgent,
+  loading,
   agentName,
 }: {
   connection: AppRoot | null;
@@ -128,6 +140,7 @@ export function Conversation({
   composeDraft: Readonly<{
     requestId: string;
     text: string;
+    send?: boolean;
   }> | null;
   onPrefilled: () => void;
   onForked: (sessionId: string) => void;
@@ -135,6 +148,7 @@ export function Conversation({
   label?: string;
   /** The Agent whose head the loading state draws, when the host knows it; absent, the mascot. */
   loadingAgent?: AppAgent | undefined;
+  loading?: React.ReactNode;
   /** The Agent's live name, shown in the composer as "Message <name>…". */
   agentName?: string | undefined;
 }): React.JSX.Element {
@@ -143,91 +157,6 @@ export function Conversation({
   useEffect(() => {
     pane.current?.toggleAttribute("inert", opening);
   }, [opening]);
-  const [modelCatalog, setModelCatalog] = useState<
-    | { kind: "loading" }
-    | { kind: "unavailable" }
-    | { kind: "ready"; models: AgentModelList }
-  >({ kind: "loading" });
-  useEffect(() => {
-    if (!connection || renderConversation) return;
-    const controller = new AbortController();
-    setModelCatalog({ kind: "loading" });
-    void readAgentModels(
-      connection.capabilities,
-      open.agentId,
-      controller.signal,
-    ).then(
-      (models) => {
-        if (!controller.signal.aborted)
-          setModelCatalog({ kind: "ready", models });
-      },
-      () => {
-        if (!controller.signal.aborted)
-          setModelCatalog({ kind: "unavailable" });
-      },
-    );
-    return () => {
-      controller.abort();
-    };
-  }, [connection, open.agentId, renderConversation]);
-  useEffect(() => {
-    // One source owns the Session namespace. The model key, Settings and
-    // /model all invoke the same command and Shiitake preference owner.
-    const lease = commands.contribute({
-      sourceId: "grove-session",
-      namespace: "session",
-      commands: [
-        ...sessionCommandDefinitions(session, {
-          sourceId: "grove-session",
-          namespace: "session",
-          sessionResumeAvailable: false,
-          forkAvailable: true,
-          onForked,
-        }),
-        ...(renderConversation
-          ? []
-          : sessionModelCommandDefinitions(session, {
-              sourceId: "grove-session",
-              namespace: "session",
-              models: modelCatalog.kind === "ready" ? modelCatalog.models : [],
-              refreshModels: (signal) => {
-                if (!connection)
-                  return Promise.reject(
-                    new Error("Agent connection is unavailable"),
-                  );
-                return readAgentModels(
-                  connection.capabilities,
-                  open.agentId,
-                  signal,
-                );
-              },
-              availability: () =>
-                modelCatalog.kind === "ready" && modelCatalog.models.length > 0
-                  ? { status: "available" }
-                  : {
-                      status: "unavailable",
-                      reason:
-                        modelCatalog.kind === "loading"
-                          ? "Loading this Agent's models"
-                          : modelCatalog.kind === "ready"
-                            ? "This Agent has no available models"
-                            : "This Agent's model catalog is unavailable",
-                    },
-            })),
-      ],
-    });
-    return () => {
-      lease.dispose();
-    };
-  }, [
-    commands,
-    session,
-    onForked,
-    renderConversation,
-    modelCatalog,
-    connection,
-    open.agentId,
-  ]);
   return (
     <section
       ref={pane}
@@ -236,12 +165,29 @@ export function Conversation({
       aria-busy={opening}
       aria-label={label}
     >
+      <ModuleLoadBoundary label="Chat commands">
+        <Suspense fallback={null}>
+          <ConversationCommands
+            connection={connection}
+            agentId={open.agentId}
+            session={session}
+            commands={commands}
+            onForked={onForked}
+            readModels={renderConversation === undefined}
+          />
+        </Suspense>
+      </ModuleLoadBoundary>
       {renderConversation ? (
         renderConversation(open, composeDraft, onOpen)
       ) : (
         <Suspense
           fallback={
-            <HeadLoading agent={loadingAgent} message="Opening conversation…" />
+            loading ?? (
+              <HeadLoading
+                agent={loadingAgent}
+                message="Opening conversation…"
+              />
+            )
           }
         >
           <ParakeetConversation
@@ -255,6 +201,7 @@ export function Conversation({
             models={models}
             autoFocus={autoFocus}
             empty={empty}
+            loading={loading}
             agentName={agentName}
           />
         </Suspense>

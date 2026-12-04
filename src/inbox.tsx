@@ -1,3 +1,9 @@
+import { ConversationCodeUnavailable } from "@fungi.computer/parakeet/conversation-view";
+import {
+  conversationFailureMessage,
+  conversationStartFailure,
+  ReloadChat,
+} from "./lost-module.js";
 import { useAppHeaderRef } from "@fungi.computer/caps/components/app-header";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { AppError } from "@fungi.computer/agar";
@@ -201,7 +207,23 @@ function ConnectedInbox({
   } = useInboxNavigation(router, connection?.window.navigation);
   const headerRef = useAppHeaderRef();
   const queryClient = useQueryClient();
-  const websites = useWebsiteInbox(connection, services);
+  // A failed code download stays failed in this document's module cache.
+  const [reloadRequired, setReloadRequired] = useState(false);
+  const toastUiRef = useRef(connection?.ui ?? null);
+  toastUiRef.current = connection?.ui ?? null;
+  const reportOpeningFailure = useCallback(
+    (message: string | ConversationCodeUnavailable | null) => {
+      if (message === null) return;
+      if (message instanceof ConversationCodeUnavailable)
+        setReloadRequired(true);
+      showConversationToast(toastUiRef.current, {
+        variant: "error",
+        message: conversationFailureMessage(message),
+      });
+    },
+    [],
+  );
+  const websites = useWebsiteInbox(connection, services, reportOpeningFailure);
   // One owner decides which conversation is in view and opens it; Grove
   // dispatches intents and reads its snapshot (Parakeet's conversation-view).
   const conversationView = useMemo(
@@ -370,16 +392,9 @@ function ConnectedInbox({
   // A failed open is one toast naming its cause, never inline text that
   // reflows the pane. The primary view's failure toasts once per failure; the
   // beside opener toasts its own directly, so neither can hide the other.
-  const toastUi = connection?.ui ?? null;
-  const toastUiRef = useRef(toastUi);
-  toastUiRef.current = toastUi;
   useEffect(() => {
-    if (viewSnapshot.error !== null)
-      showConversationToast(toastUiRef.current, {
-        variant: "error",
-        message: viewSnapshot.error,
-      });
-  }, [viewSnapshot.error]);
+    reportOpeningFailure(viewSnapshot.error);
+  }, [reportOpeningFailure, viewSnapshot.error]);
   const appContext = useAppContext(connection);
   const openRequest = appContext?.openRequest ?? null;
   const modelsMissing = appContext?.setup?.models === "missing";
@@ -410,16 +425,10 @@ function ConnectedInbox({
             services,
             onPending: () => undefined,
             onConversation: setBesideConversation,
-            onError: (message) => {
-              if (message !== null)
-                showConversationToast(toastUiRef.current, {
-                  variant: "error",
-                  message,
-                });
-            },
+            onError: reportOpeningFailure,
             reportsSelection: false,
           }),
-    [connection, queryClient, services],
+    [connection, queryClient, services, reportOpeningFailure],
   );
   useEffect(
     () =>
@@ -574,12 +583,11 @@ function ConnectedInbox({
           { agentId, sessionId },
           () => conversationView.created(ticket, { agentId, sessionId }),
         );
-        if (!placed.accepted) beginHandoff(null);
         if (placed.accepted) {
           if (startMutation.isError) startMutation.reset();
           websites.clear();
           setWebsitesOnly(false);
-        }
+        } else beginHandoff(null);
         // Session creation can beat this App's visibility feed delta. Reload
         // the owner snapshot without delaying the new conversation opening.
         inbox.refresh();
@@ -605,14 +613,8 @@ function ConnectedInbox({
         }
         // With a conversation open the failure is a toast; the empty state
         // keeps its Retry card.
-        if (conversationShown)
-          showConversationToast(connection.ui, {
-            variant: "error",
-            message: failureMessage(
-              "The conversation could not be started",
-              cause,
-            ),
-          });
+        if (cause instanceof ConversationCodeUnavailable || conversationShown)
+          reportOpeningFailure(conversationStartFailure(cause));
         return cause instanceof Error
           ? cause.message
           : "Couldn't start the conversation.";
@@ -621,6 +623,7 @@ function ConnectedInbox({
     [
       connection,
       conversationShown,
+      reportOpeningFailure,
       conversationView,
       memberStorage,
       startingAgentId,
@@ -1242,7 +1245,10 @@ function ConnectedInbox({
   const failedStart = startMutation.isError ? startMutation.variables : null;
   const startingAgent = startAgent ?? openAgent;
   const startFailureNotice =
-    failedStart && creation !== "session" && !conversationShown ? (
+    failedStart &&
+    !(startMutation.error instanceof ConversationCodeUnavailable) &&
+    creation !== "session" &&
+    !conversationShown ? (
       <Alert
         className="inbox-empty m-auto max-w-[28rem]"
         tone="error"
@@ -1606,6 +1612,7 @@ function ConnectedInbox({
         aria-label="Conversation"
       >
         <TeamNotices app={connection} />
+        {reloadRequired ? <ReloadChat /> : null}
         {websites.selected ? (
           <Suspense fallback={null}>
             <WebsiteConversation inbox={websites} ui={connection?.ui ?? null} />
@@ -1644,6 +1651,8 @@ function ConnectedInbox({
             opening={locked}
             agentName={openAgent?.name}
           />
+        ) : reloadRequired ? (
+          <p className="m-auto text-sm text-dim">Chat couldn't load.</p>
         ) : !connection || directoryLoading ? (
           <LoadingState
             className="m-auto"

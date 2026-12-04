@@ -6,7 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { mountApp } from "@fungi.computer/agar/react";
+import { mountApp } from "@fungi.computer/agar-browser/react";
 import { createQueryClient } from "@fungi.computer/agar/query";
 import { appStorage, type AppStorage } from "@fungi.computer/agar/storage";
 import { appsOpen, type AppOpenInput } from "@fungi.computer/agar/apps";
