@@ -63,12 +63,15 @@ function ComposeDraft({
   onPrefilled,
   identity,
   children,
+  loading,
 }: {
   identity: ParakeetDraftIdentity;
   children: ReactNode;
+  loading?: ReactNode;
   prefill: Readonly<{
     requestId: string;
     text: string;
+    send?: boolean;
   }> | null;
   onPrefilled: () => void;
 }) {
@@ -92,8 +95,9 @@ function ComposeDraft({
       composer.setDraft(text);
       mirror?.stage(identity, text);
       setSeed({ mirror });
-      if (prefill) {
+      if (prefill && handled.current !== prefill.requestId) {
         handled.current = prefill.requestId;
+        if (prefill.send) composer.send();
         onPrefilled();
       }
       return;
@@ -101,10 +105,12 @@ function ComposeDraft({
     if (!prefill || handled.current === prefill.requestId) return;
     handled.current = prefill.requestId;
     composer.setDraft(prefill.text);
+    if (prefill.send) composer.send();
     onPrefilled();
   }, [
     composer.draft,
     composer.setDraft,
+    composer.send,
     identity,
     mirror,
     mirror?.ready,
@@ -115,7 +121,7 @@ function ComposeDraft({
   useEffect(() => {
     if (seeded) mirror?.stage(identity, composer.draft);
   }, [composer.draft, identity, mirror, seeded]);
-  if (!seeded) return null;
+  if (!seeded) return loading ?? null;
   const status = mirror?.status(identity);
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -212,14 +218,17 @@ export function ParakeetConversation({
   autoFocus,
   empty,
   agentName,
+  loading,
 }: {
   session: ParakeetSession;
+  loading?: ReactNode;
   draftIdentity: ParakeetDraftIdentity;
   connection: AppRoot | null;
   commands: ParakeetCommandRuntime;
   prefill?: Readonly<{
     requestId: string;
     text: string;
+    send?: boolean;
   }> | null;
   onPrefilled?: () => void;
   /** Open a footer row's conversation; Grove shows it beside this one. */
@@ -283,6 +292,7 @@ export function ParakeetConversation({
         key={JSON.stringify([draftIdentity.agentId, draftIdentity.sessionId])}
         identity={draftIdentity}
         prefill={prefill}
+        loading={loading}
         onPrefilled={onPrefilled}
       >
         <ApprovalOwners

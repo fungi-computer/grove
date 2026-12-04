@@ -1,3 +1,4 @@
+import type { ConversationCodeUnavailable } from "@fungi.computer/parakeet/conversation-view";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AppRoot } from "@fungi.computer/agar";
@@ -11,14 +12,17 @@ import {
   type OpenConversation,
   type Services,
 } from "@fungi.computer/parakeet/conversation-opening";
-import { showConversationToast } from "./conversation-toast.js";
 import { createWebsiteReplySession } from "./website-reply-session.js";
 import {
   useWebsiteConversations,
   type WebsiteInboxRow,
 } from "./website-conversations.js";
 
-export function useWebsiteInbox(app: AppRoot | null, services: Services) {
+export function useWebsiteInbox(
+  app: AppRoot | null,
+  services: Services,
+  onError: (message: string | ConversationCodeUnavailable | null) => void,
+) {
   const client = useQueryClient();
   const [selection, setSelection] = useState<Readonly<{
     bindingId: string;
@@ -42,12 +46,9 @@ export function useWebsiteInbox(app: AppRoot | null, services: Services) {
             services,
             onPending: () => undefined,
             onConversation: setOpen,
-            onError: (message) => {
-              if (message === null) return;
-              showConversationToast(app.ui, { variant: "error", message });
-            },
+            onError,
           }),
-    [app, client, services],
+    [app, client, services, onError],
   );
   useEffect(
     () => () => {

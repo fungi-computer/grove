@@ -1,3 +1,8 @@
+import {
+  conversationFailureMessage,
+  conversationStartFailure,
+  ReloadChat,
+} from "./lost-module.js";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import type { AppIdentity, AppRoot } from "@fungi.computer/agar";
 import {
@@ -24,6 +29,8 @@ import { useComposer } from "@fungi.computer/parakeet";
 import { AgentHead } from "./agent-head.js";
 import {
   createConversationView,
+  ConversationCodeUnavailable,
+  type ConversationTarget,
   initialViewState,
   shownConversation,
   openingTarget,
@@ -251,8 +258,15 @@ function useShorterThan(limit: number) {
 }
 
 /** The persona chips and greeting an empty conversation shows. */
-function ChatGillEmpty({ agent }: { agent: AppAgent | undefined }) {
-  const composer = useComposer();
+function ChatGillGreeting({
+  agent,
+  onPrompt,
+  disabled = false,
+}: {
+  agent: AppAgent | undefined;
+  onPrompt: (prompt: string) => void;
+  disabled?: boolean;
+}) {
   const floating = useFloatingChat();
   const [space, short] = useShorterThan(heroHeight);
   const name = agent === undefined ? "your Agent" : agentLabel(agent);
@@ -282,10 +296,9 @@ function ChatGillEmpty({ agent }: { agent: AppAgent | undefined }) {
             key={label}
             size="sm"
             variant="outline"
+            disabled={disabled}
             onClick={() => {
-              // The same path as typing it: the draft is the prompt, then it sends.
-              composer.setDraft(prompt);
-              composer.send();
+              onPrompt(prompt);
             }}
           >
             {label}
@@ -293,6 +306,19 @@ function ChatGillEmpty({ agent }: { agent: AppAgent | undefined }) {
         ))}
       </div>
     </div>
+  );
+}
+
+function ChatGillEmpty({ agent }: { agent: AppAgent | undefined }) {
+  const composer = useComposer();
+  return (
+    <ChatGillGreeting
+      agent={agent}
+      onPrompt={(text) => {
+        composer.setDraft(text);
+        composer.send();
+      }}
+    />
   );
 }
 
@@ -462,10 +488,35 @@ function ChatGill({
     if (snapshot.error !== null)
       showConversationToast(toastUiRef.current, {
         variant: "error",
-        message: snapshot.error,
+        message: conversationFailureMessage(snapshot.error),
       });
   }, [snapshot.error]);
-  const [startFailure, setStartFailure] = useState(false);
+  const [startFailure, setStartFailure] = useState<
+    boolean | ConversationCodeUnavailable
+  >(false);
+  const [setupPrompt, setSetupPrompt] = useState<{
+    requestId: string;
+    text: string;
+    send: true;
+    target: ConversationTarget | null;
+  } | null>(null);
+  const startingFirst =
+    snapshot.state.creating?.cause === "auto" ||
+    (snapshot.state.view.kind === "opening" &&
+      snapshot.state.view.cause === "auto");
+  const [firstTarget, setFirstTarget] = useState<ConversationTarget | null>(
+    null,
+  );
+  useEffect(() => {
+    if (
+      snapshot.error !== null ||
+      (snapshot.state.view.kind === "opening" &&
+        snapshot.state.view.cause !== "auto")
+    ) {
+      setFirstTarget(null);
+      setSetupPrompt(null);
+    }
+  }, [snapshot.error, snapshot.state.view]);
 
   const latest = useMemo(() => {
     if (agent === undefined) return undefined;
@@ -494,6 +545,10 @@ function ChatGill({
       const request = view.create(cause);
       if (!request.accepted || request.ticket === null) return;
       const ticket = request.ticket;
+      if (cause === "person") {
+        setSetupPrompt(null);
+        setFirstTarget(null);
+      }
       setStartFailure(false);
       try {
         const generate = () => sessionCreateRequests.request.generate();
@@ -515,7 +570,15 @@ function ChatGill({
           ),
         ]);
         const placed = handOffCreated(
-          beginHandoff,
+          (target) => {
+            beginHandoff(target);
+            if (cause === "auto") {
+              setFirstTarget(target);
+              setSetupPrompt((prompt) =>
+                prompt === null ? null : { ...prompt, target },
+              );
+            }
+          },
           { agentId: agent.agentId, sessionId },
           () =>
             view.created(ticket, {
@@ -523,7 +586,11 @@ function ChatGill({
               sessionId,
             }),
         );
-        if (!placed.accepted) beginHandoff(null);
+        if (!placed.accepted) {
+          beginHandoff(null);
+          setSetupPrompt(null);
+          setFirstTarget(null);
+        }
         // Creation can beat the visibility feed; reload the owner snapshot.
         inbox.refresh();
       } catch (cause: unknown) {
@@ -544,13 +611,13 @@ function ChatGill({
           "Grove chat widget could not start a conversation",
           cause,
         );
-        setStartFailure(true);
+        setStartFailure(
+          cause instanceof ConversationCodeUnavailable ? cause : true,
+        );
+        setSetupPrompt(null);
         showConversationToast(connection.ui, {
           variant: "error",
-          message: failureMessage(
-            "The conversation could not be started",
-            cause,
-          ),
+          message: conversationFailureMessage(conversationStartFailure(cause)),
         });
       }
     },
@@ -697,8 +764,47 @@ function ChatGill({
   const connectModel =
     modelsMissing && connection !== null && agent !== undefined && canWrite;
 
+  const greeting = (
+    <ChatGillGreeting
+      agent={headAgent}
+      onPrompt={(text) => {
+        setSetupPrompt({
+          requestId: correlationKey(),
+          text,
+          send: true,
+          target: firstTarget,
+        });
+      }}
+      disabled={setupPrompt !== null}
+    />
+  );
+  const greetingWhileOpening =
+    ready &&
+    agent !== undefined &&
+    canWrite &&
+    (startingFirst ||
+      (firstTarget !== null &&
+        open?.agentId === firstTarget.agentId &&
+        open.sessionId === firstTarget.sessionId) ||
+      (latest === undefined && attempted.current === null)) &&
+    !startFailure &&
+    snapshot.error === null &&
+    snapshot.state.creating?.cause !== "person" &&
+    (snapshot.state.view.kind !== "opening" ||
+      snapshot.state.view.cause === "auto");
+
   let body: React.ReactNode;
   if (open) body = null;
+  else if (
+    snapshot.error instanceof ConversationCodeUnavailable ||
+    startFailure instanceof ConversationCodeUnavailable
+  )
+    body = (
+      <div className="m-auto flex flex-col items-center gap-sm">
+        <p>Chat couldn't load.</p>
+        <ReloadChat />
+      </div>
+    );
   else if (!connection || directory.isPending || pending !== null || creating)
     body = (
       <HeadLoading
@@ -852,8 +958,15 @@ function ChatGill({
             tone="info"
           />
         )}
+        {open !== null &&
+        (snapshot.error instanceof ConversationCodeUnavailable ||
+          startFailure instanceof ConversationCodeUnavailable) ? (
+          <ReloadChat />
+        ) : null}
         {connectModel ? (
           <ChatGillConnectModel agent={headAgent} connection={connection} />
+        ) : open === null && greetingWhileOpening ? (
+          greeting
         ) : starting ? (
           <StartingConversation
             agent={headAgent}
@@ -865,10 +978,15 @@ function ChatGill({
             key={`${open.agentId}:${open.sessionId}`}
             commands={commands}
             composeDraft={
-              draftFor(composeDraft, open) ?? draftFor(handedOver, open)
+              (setupPrompt !== null && setupPrompt.target !== null
+                ? draftFor({ ...setupPrompt, target: setupPrompt.target }, open)
+                : null) ??
+              draftFor(composeDraft, open) ??
+              draftFor(handedOver, open)
             }
             connection={connection}
             empty={<ChatGillEmpty agent={headAgent} />}
+            loading={greetingWhileOpening ? greeting : undefined}
             label="Chat"
             loadingAgent={headAgent}
             agentName={headAgent?.name}
@@ -878,6 +996,7 @@ function ChatGill({
               openInGrove(target.params);
             }}
             onPrefilled={() => {
+              setSetupPrompt(null);
               setComposeDraft(null);
               settleHandoff();
             }}

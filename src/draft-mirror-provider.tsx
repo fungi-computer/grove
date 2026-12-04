@@ -1,4 +1,5 @@
 import {
+  Suspense,
   createContext,
   useCallback,
   useContext,
@@ -10,11 +11,13 @@ import {
 import type { AppRoot } from "@fungi.computer/agar";
 import { appStorage, AppStorageError } from "@fungi.computer/agar/storage";
 import { DraftMirror } from "./draft-mirror.js";
-import { toast, Toaster } from "@fungi.computer/caps/components/toaster";
+import { lazyGroveModule, ModuleLoadBoundary } from "./lost-module.js";
 
 const Context = createContext<DraftMirror | null | undefined>(undefined);
-const toasterId = "grove-drafts";
-const conflictId = "grove-draft-conflict";
+const DraftConflictToast = lazyGroveModule(async () => {
+  const module = await import("./draft-conflict-toast.js");
+  return module.DraftConflictToast;
+});
 
 /** The App connection owns one mirror across all of its conversation panes. */
 export function DraftMirrorProvider({
@@ -38,6 +41,7 @@ export function DraftMirrorProvider({
     version: number;
     mirror: DraftMirror;
   }>();
+  const [conflict, setConflict] = useState<{ mirror: DraftMirror }>();
   useEffect(() => {
     if (connection === null) return;
     const mirror: DraftMirror = new DraftMirror(
@@ -46,20 +50,7 @@ export function DraftMirrorProvider({
         : null,
       (cause) => {
         if (cause instanceof AppStorageError && cause.code === "conflict") {
-          toast.error(
-            "This draft changed in another tab. Your text is still here.",
-            {
-              id: conflictId,
-              toasterId,
-              closeButton: true,
-              action: {
-                label: "Review",
-                onClick: () => {
-                  void mirror.retry();
-                },
-              },
-            },
-          );
+          setConflict({ mirror });
           return;
         }
         // Any other failure stays in the composer footer's save status; a
@@ -70,7 +61,7 @@ export function DraftMirrorProvider({
     void mirror.start();
     return () => {
       mirror.close();
-      toast.dismiss(conflictId);
+      setConflict(undefined);
     };
   }, [connection, version]);
   return (
@@ -84,7 +75,13 @@ export function DraftMirrorProvider({
       }
     >
       {children}
-      <Toaster id={toasterId} />
+      {conflict ? (
+        <ModuleLoadBoundary>
+          <Suspense fallback={null}>
+            <DraftConflictToast conflict={conflict} />
+          </Suspense>
+        </ModuleLoadBoundary>
+      ) : null}
     </Context.Provider>
   );
 }

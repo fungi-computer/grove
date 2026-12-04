@@ -1,9 +1,9 @@
 import {
   parseSessionFrame,
   parseSessionSnapshot,
+  type Session,
   type SessionFrame,
-  type ShiitakeSession,
-} from "@fungi.computer/shiitake/client";
+} from "@fungi.computer/session-wire";
 import captured from "../test/fixtures/live-tool-output.frames.json" with { type: "json" };
 
 /** The proof's hand on the replay: one real frame per step. */
@@ -19,7 +19,7 @@ type LiveToolOutputReplay = Readonly<{
  * Computer. The session wire's own parsers decode them, so a frame the real
  * wire could not carry never reaches Grove.
  */
-export function replayLiveToolOutput(base: ShiitakeSession): ShiitakeSession {
+export function replayLiveToolOutput(base: Session): Session {
   const snapshot = parseSessionSnapshot(JSON.stringify(captured.snapshot));
   const frames = captured.frames.map((frame) =>
     parseSessionFrame(JSON.stringify(frame)),

@@ -1,3 +1,4 @@
+import { useMemberInbox } from "@fungi.computer/agar/inbox-query";
 import type { AppRoot } from "@fungi.computer/agar";
 import {
   agentExtensions,
@@ -21,11 +22,7 @@ import {
   type AppAgentInstructions,
   type AppAgentToolPolicyStatus,
 } from "@fungi.computer/agar/agents";
-import {
-  capabilityQuery,
-  queryKeys,
-  useMemberInbox,
-} from "@fungi.computer/agar/query";
+import { capabilityQuery, queryKeys } from "@fungi.computer/agar/query";
 import type { MemberInboxSession } from "@fungi.computer/agar/inbox";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";

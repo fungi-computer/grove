@@ -9,14 +9,14 @@ import type {
   BranchCommand,
   CancelCommand,
   CancelResult,
+  CompactCommand,
   ForkCommand,
   ForkedSession,
   OperatorCommand,
-  CompactCommand,
-  TitleCommand,
   PromptCommand,
   SessionCommand,
-} from "@fungi.computer/shiitake/client";
+  TitleCommand,
+} from "@fungi.computer/session-wire";
 
 export function createWebsiteReplySession(
   source: ParakeetSession,
