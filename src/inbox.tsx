@@ -602,8 +602,10 @@ function ConnectedInbox({
           sessionCreateIntent.current = null;
         return undefined;
       } catch (cause: unknown) {
-        if (conversationView.snapshot().state.creating?.ticket !== ticket)
+        if (conversationView.snapshot().state.creating?.ticket !== ticket) {
+          console.warn("Abandoned Grove conversation creation failed", cause);
           return undefined;
+        }
         conversationView.createFailed(request.ticket);
         console.error("Grove conversation creation failed", cause);
         // The person returns to the conversation they were in, with what they
@@ -1182,6 +1184,8 @@ function ConnectedInbox({
       // Opening the person's dialog supersedes an automatic preparation even
       // if its member-storage claim has not returned yet.
       const preparing = conversationView?.snapshot().state.creating;
+      // createFailed only releases this ticket: it sets no error and emits
+      // no effects, so abandoning preparation shows neither Retry nor a toast.
       if (preparing?.cause === "auto")
         conversationView?.createFailed(preparing.ticket);
       // Swapping dialogs keeps the original trigger, not a field about to unmount.

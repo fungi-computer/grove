@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.32.2
+
+### Patch Changes
+
+- Changes since 0.32.1:
+
+  - fix(grove): preserve startup failure diagnostics and proof coverage
+
 ## 0.32.1
 
 ### Patch Changes
