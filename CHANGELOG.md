@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.32.1
+
+### Patch Changes
+
+- Changes since 0.32.0:
+
+  - fix(grove): keep new conversation open after automatic startup
+
 ## 0.32.0
 
 ### Minor Changes

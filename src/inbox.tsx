@@ -569,6 +569,11 @@ function ConnectedInbox({
                       )
                     : sessionCreateRequests.request.generate(),
               };
+        // A person may open a creation dialog or choose a conversation while
+        // the automatic member claim waits. That ticket no longer owns the UI
+        // or a Session mutation once their choice has abandoned it.
+        if (conversationView.snapshot().state.creating?.ticket !== ticket)
+          return undefined;
         sessionCreateIntent.current = intent;
         // The new conversation is in view now; the dialog has done its part.
         setCreation(null);
@@ -597,6 +602,8 @@ function ConnectedInbox({
           sessionCreateIntent.current = null;
         return undefined;
       } catch (cause: unknown) {
+        if (conversationView.snapshot().state.creating?.ticket !== ticket)
+          return undefined;
         conversationView.createFailed(request.ticket);
         console.error("Grove conversation creation failed", cause);
         // The person returns to the conversation they were in, with what they
@@ -1172,6 +1179,11 @@ function ConnectedInbox({
           });
         return;
       }
+      // Opening the person's dialog supersedes an automatic preparation even
+      // if its member-storage claim has not returned yet.
+      const preparing = conversationView?.snapshot().state.creating;
+      if (preparing?.cause === "auto")
+        conversationView?.createFailed(preparing.ticket);
       // Swapping dialogs keeps the original trigger, not a field about to unmount.
       if (creation === null)
         dialogReturnFocus.current = navOpen
@@ -1191,6 +1203,7 @@ function ConnectedInbox({
     },
     [
       connection,
+      conversationView,
       creatingAgent,
       startingAgentId,
       canCreateAgent,
