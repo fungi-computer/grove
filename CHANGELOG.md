@@ -1,5 +1,14 @@
 # @fungi.computer/grove
 
+## 0.33.2
+
+### Patch Changes
+
+- Changes since 0.33.1:
+
+  - fix(grove): keep view switching readable
+  - fix(grove): keep issue header compact and errors in toasts
+
 ## 0.33.1
 
 ### Patch Changes

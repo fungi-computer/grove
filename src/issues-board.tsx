@@ -84,13 +84,8 @@ export function IssueBoard({
   }, [failure, connection]);
   return (
     <section className="min-w-0 p-3" aria-label="Team issue board">
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-semibold">Team issues</h1>
-          <p className="text-xs text-base-content/60">
-            Indexed from the tracker repository’s default branch.
-          </p>
-        </div>
+      <header className="mb-3 flex h-8 items-center justify-between gap-2">
+        <h1 className="text-lg font-semibold">Team issues</h1>
         <Button
           size="sm"
           variant="outline"
@@ -109,10 +104,9 @@ export function IssueBoard({
           {indexedAge(snapshot.indexedAt)}
         </p>
       ) : null}
-      <p role="status" className="mb-3 text-xs text-base-content/60">
-        {denied
-          ? "Issue access ended. Reopen Grove after your Team access is restored."
-          : query.isPending
+      {denied ? null : (
+        <p role="status" className="mb-3 text-xs text-base-content/60">
+          {query.isPending
             ? "Loading indexed issues…"
             : validation?.state === "queued" || validation?.state === "running"
               ? `Indexing ${validation.commit.slice(0, 8)}: ${validation.state}. ${snapshot ? "Showing the last successful index." : "Waiting for the first successful index."}`
@@ -123,7 +117,8 @@ export function IssueBoard({
                 : !snapshot
                   ? "No indexed commits are available yet."
                   : ""}
-      </p>
+        </p>
+      )}
       {snapshot ? (
         <>
           <IssueColumns records={snapshot.report.records} />
