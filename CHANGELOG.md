@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.33.0
+
+### Minor Changes
+
+- Changes since 0.32.4:
+
+  - feat(grove): recover member-admitted team issues board
+
 ## 0.32.4
 
 ### Patch Changes

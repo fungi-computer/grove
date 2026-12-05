@@ -8,6 +8,10 @@ import {
 } from "react";
 import { mountApp } from "@fungi.computer/agar-browser/react";
 import { createQueryClient } from "@fungi.computer/agar/query";
+import {
+  issueIndexRead,
+  type AppIssueIndexHandle,
+} from "@fungi.computer/agar/issues";
 import { appStorage, type AppStorage } from "@fungi.computer/agar/storage";
 import { appsOpen, type AppOpenInput } from "@fungi.computer/agar/apps";
 import { ChatGillApp } from "../src/chat-gill.js";
@@ -88,6 +92,81 @@ function withOpenApp(
   };
 }
 
+/** Metadata enters at the native host capability, never as board props. */
+function withIssueIndex(
+  base: AppRoot["capabilities"],
+): AppRoot["capabilities"] {
+  const state: Awaited<ReturnType<AppIssueIndexHandle["status"]>> = {
+    snapshot: {
+      repository: "team-tracker",
+      commit: "a".repeat(40),
+      indexedAt: Date.now(),
+      report: {
+        schemaVersion: 1,
+        status: "pass",
+        issues: [],
+        frontier: [],
+        diagnostics: [],
+        records: (
+          [
+            "needs-triage",
+            "needs-info",
+            "ready-for-agent",
+            "ready-for-human",
+            "in-progress",
+            "resolved",
+            "wontfix",
+          ] as const
+        ).map((status, index) => ({
+          id: `garden-${String(index + 1)}`,
+          title: [
+            "Review planting plan",
+            "Clarify watering schedule",
+            "Recover Grove Issues",
+            "Review seed inventory",
+            "Build garden map",
+            "Label the raised beds",
+            "Retire the old greenhouse",
+          ][index],
+          status,
+          priority: index === 2 ? "p1" : "p2",
+          assignee: index === 2 ? "Sol" : null,
+          areas: ["Garden"],
+          blocked_by: [],
+          blocked: index === 1,
+          path: `issues/garden/${String(index + 1)}.md`,
+        })),
+      },
+    },
+    validation: {
+      repository: "team-tracker",
+      commit: "b".repeat(40),
+      state: "queued",
+      attempts: 0,
+      failure: null,
+      diagnostics: [],
+    },
+  };
+  const registry = createCapabilityRegistry();
+  registry.provide(
+    issueIndexRead,
+    issueIndexRead.schema.parse({
+      list: () =>
+        Promise.resolve(state.snapshot === null ? [] : [state.snapshot]),
+      status: () => Promise.resolve(state),
+    }),
+  );
+  return {
+    version: base.version,
+    subscribe: (listener) => base.subscribe(listener),
+    has: (contract) => registry.has(contract) || base.has(contract),
+    require: (contract) =>
+      registry.has(contract)
+        ? registry.require(contract)
+        : base.require(contract),
+  };
+}
+
 /** What the dashboard tile of Grove's chat shows; absent, the full window. */
 type ChatTile = Readonly<{
   /** M is the compact ask box, L the full timeline. */
@@ -107,8 +186,10 @@ function Workbench({
   keyConnects,
   openBilling,
   savedLayout,
+  issueIndex = false,
   computerQueue,
 }: {
+  issueIndex?: boolean;
   scenario?: GroveScenario;
   narrow?: boolean;
   tile?: boolean;
@@ -146,14 +227,19 @@ function Workbench({
         : {
             ...fixture.connection,
             capabilities: withOpenApp(
-              savedLayout === undefined
-                ? fixture.connection.capabilities
-                : withSavedLayout(fixture.connection.capabilities, savedLayout),
+              issueIndex
+                ? withIssueIndex(fixture.connection.capabilities)
+                : savedLayout === undefined
+                  ? fixture.connection.capabilities
+                  : withSavedLayout(
+                      fixture.connection.capabilities,
+                      savedLayout,
+                    ),
               setOpened,
             ),
             ui: { ...fixture.connection.ui, ...status },
           },
-    [fixture, status, savedLayout],
+    [fixture, status, savedLayout, issueIndex],
   );
   const theme = useSyncExternalStore(
     (onChange) =>
@@ -211,6 +297,7 @@ function Workbench({
 }
 
 export const Inbox = () => <Workbench />;
+export const Issues = () => <Workbench issueIndex />;
 /** A read-only model label must yield to the phone composer's Send key. */
 export const LongModel = () => <Workbench scenario="long-model" />;
 /** A host-admitted Agent catalog powers the pane's one /model picker. */

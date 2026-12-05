@@ -1,3 +1,5 @@
+import { IssueBoard } from "./issues-board.js";
+import { issueIndexRead } from "@fungi.computer/agar/issues";
 import { ConversationCodeUnavailable } from "@fungi.computer/parakeet/conversation-view";
 import {
   conversationFailureMessage,
@@ -164,10 +166,57 @@ const subscribeNothing = (): (() => void) => () => undefined;
 export function InboxApp(props: InboxProps): React.JSX.Element {
   useAppContext(props.connection);
   return (
-    <RoutedInbox
+    <InboxViews
       key={JSON.stringify(queryKeys.of(props.connection))}
       {...props}
     />
+  );
+}
+
+/** Switching views preserves the conversation and the issue read's access state. */
+function InboxViews(props: InboxProps): React.JSX.Element {
+  const [view, setView] = useState<"inbox" | "issues">("inbox");
+  const canRead = props.connection?.capabilities.has(issueIndexRead) ?? false;
+  if (!canRead || !props.connection) return <RoutedInbox {...props} />;
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-base-200 text-base-content">
+      <nav
+        aria-label="Grove views"
+        className="flex h-8 shrink-0 items-center gap-1 border-b border-base-300 px-2"
+      >
+        {(["inbox", "issues"] as const).map((value) => (
+          <Button
+            key={value}
+            size="xs"
+            className="h-7 min-h-0"
+            variant={view === value ? "secondary" : "ghost"}
+            data-grove-view={value}
+            aria-pressed={view === value}
+            onClick={() => {
+              setView(value);
+            }}
+          >
+            {value === "inbox" ? "Inbox" : "Issues"}
+          </Button>
+        ))}
+      </nav>
+      <div
+        className={
+          view === "inbox"
+            ? "min-h-0 flex-1 [&_[data-inbox-app]]:h-full"
+            : "hidden"
+        }
+      >
+        <RoutedInbox {...props} />
+      </div>
+      <div
+        className={
+          view === "issues" ? "min-h-0 flex-1 overflow-y-auto" : "hidden"
+        }
+      >
+        <IssueBoard connection={props.connection} active={view === "issues"} />
+      </div>
+    </div>
   );
 }
 
