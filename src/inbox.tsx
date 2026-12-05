@@ -189,6 +189,7 @@ function InboxViews(props: InboxProps): React.JSX.Element {
             key={value}
             size="xs"
             className="h-7 min-h-0"
+            style={{ transition: "none" }}
             variant={view === value ? "secondary" : "ghost"}
             data-grove-view={value}
             aria-pressed={view === value}
