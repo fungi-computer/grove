@@ -11,7 +11,7 @@ const Mascot = lazyGroveModule(
     (await import("@fungi.computer/parakeet/agent-head")).ShiitakeAvatar,
 );
 
-/** Floating chat has no avatar; load Sprite only where a head is drawn. */
+/** Load Sprite only where a head is drawn. */
 export function AgentHead(props: ComponentProps<typeof Heads.AgentHead>) {
   const size = props.size ?? 24;
   return (

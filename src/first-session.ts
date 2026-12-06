@@ -13,12 +13,12 @@ export type FirstSessionStorage = Pick<AppStorage, "claim">;
 /**
  * The one creation request ID for the conversation Grove opens on its own.
  *
- * Grove's window and its chat widget run in separate frames, and each starts
- * a conversation when the member has none listed. Both claim their request ID
- * in the member's App storage: the first claim stores its ID and every other
- * frame gets that same ID back. The Agent replays a repeated request ID as the
- * Session it already made, so the two frames open one conversation, never
- * two. Once that Session is deleted the Agent forgets the ID, and the next
+ * Grove's window starts a conversation when the member has none listed, and
+ * the same Grove may be open in more than one frame (two tabs, or a reload
+ * while the start is in flight). Each claims its request ID in the member's
+ * App storage: the first claim stores its ID and every other frame gets that
+ * same ID back. The Agent replays a repeated request ID as the Session it
+ * already made, so the frames open one conversation, never two. Once that Session is deleted the Agent forgets the ID, and the next
  * automatic start makes a new one.
  */
 export async function firstSessionRequestId(

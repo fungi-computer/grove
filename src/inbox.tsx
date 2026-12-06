@@ -72,6 +72,13 @@ import { useAppContext, useWindowStatus } from "@fungi.computer/agar/react";
 import { queryKeys } from "@fungi.computer/agar/query";
 import { appStorage } from "@fungi.computer/agar/storage";
 import { firstSessionRequestId } from "./first-session.js";
+import type { ConversationTarget } from "@fungi.computer/parakeet/conversation-view";
+import {
+  claimSetupPrompt,
+  setupPromptToResend,
+  setupAwaitsPrompt,
+  setupPromptText,
+} from "./setup-prompt.js";
 import {
   useInboxData,
   useAgentInstructions,
@@ -448,6 +455,12 @@ function ConnectedInbox({
   const appContext = useAppContext(connection);
   const openRequest = appContext?.openRequest ?? null;
   const modelsMissing = appContext?.setup?.models === "missing";
+  // The conversation Grove started by itself for a Team whose setup is pending:
+  // it is where the one setup prompt goes, once the host's facts allow it.
+  const [setupTarget, setSetupTarget] = useState<ConversationTarget | null>(
+    null,
+  );
+  const setupClaimed = useRef(false);
   const handledOpenRequestId = useRef<string | null>(null);
   // The route as the router last published it, for a new view to rejoin.
   const routeRef = useRef<{ agentId: string; sessionId: string } | null>(null);
@@ -605,8 +618,8 @@ function ConnectedInbox({
       if (!request.accepted || request.ticket === null) return undefined;
       const ticket = request.ticket;
       try {
-        // Grove's own first conversation shares one request with the chat
-        // widget, so the two frames never make two Sessions.
+        // Grove's own first conversation shares one request across frames,
+        // so two tabs never make two Sessions.
         const intent =
           sessionCreateIntent.current?.agentId === agentId
             ? sessionCreateIntent.current
@@ -639,6 +652,7 @@ function ConnectedInbox({
           () => conversationView.created(ticket, { agentId, sessionId }),
         );
         if (placed.accepted) {
+          if (cause === "auto") setSetupTarget({ agentId, sessionId });
           if (startMutation.isError) startMutation.reset();
           websites.clear();
           setWebsitesOnly(false);
@@ -1177,6 +1191,89 @@ function ConnectedInbox({
     startingAgentId,
     websitesOnly,
   ]);
+
+  // A Team's first conversation is its setup: the Agent opens it by asking its
+  // first question, as if the person had chosen "Set me up". The host's setup
+  // facts can arrive after the conversation starts, so this waits for them and
+  // sends once they say setup is pending; only an owner can claim the Team's
+  // one prompt (see claimSetupPrompt), so a member who may not run setup, a
+  // second tab or a Team that deleted its conversations sends nothing more.
+  const setup = appContext?.setup;
+  const setupReady = setupAwaitsPrompt(setup);
+  useEffect(() => {
+    if (
+      setupTarget === null ||
+      setupClaimed.current ||
+      !setupReady ||
+      memberStorage === undefined ||
+      openConversation?.agentId !== setupTarget.agentId ||
+      openConversation.sessionId !== setupTarget.sessionId
+    )
+      return;
+    setupClaimed.current = true;
+    claimSetupPrompt(memberStorage, setupTarget.sessionId, () =>
+      correlationKey(),
+    ).then(
+      (requestId) => {
+        if (requestId === null) return;
+        setComposeDraft({
+          requestId,
+          text: setupPromptText,
+          send: true,
+          target: setupTarget,
+        });
+      },
+      (cause: unknown) => {
+        console.error("Grove could not claim the setup prompt", cause);
+        reportOpeningFailure(
+          failureMessage("The setup could not be started", cause),
+        );
+      },
+    );
+  }, [
+    memberStorage,
+    openConversation,
+    reportOpeningFailure,
+    setupReady,
+    setupTarget,
+  ]);
+
+  // After a reload this frame started nothing. The Team's claim, read as it
+  // stands, says whether the prompt for the conversation on screen may still
+  // be unsent (the page went away between the claim and the send, or setup
+  // facts arrived late): the same request ID is sent again, and the Agent
+  // admits it once. With no claim, or a claim for another conversation,
+  // nothing is sent.
+  const resentFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      setupTarget !== null ||
+      !setupReady ||
+      memberStorage === undefined ||
+      !openConversation ||
+      resentFor.current === openConversation.sessionId
+    )
+      return;
+    const target = {
+      agentId: openConversation.agentId,
+      sessionId: openConversation.sessionId,
+    };
+    resentFor.current = target.sessionId;
+    setupPromptToResend(memberStorage, target.sessionId).then(
+      (requestId) => {
+        if (requestId === null) return;
+        setComposeDraft({
+          requestId,
+          text: setupPromptText,
+          send: true,
+          target,
+        });
+      },
+      (cause: unknown) => {
+        console.error("Grove could not read the setup prompt", cause);
+      },
+    );
+  }, [memberStorage, openConversation, setupReady, setupTarget]);
 
   const renameAgent = useCallback(
     async (agentId: string, name: string): Promise<boolean> => {

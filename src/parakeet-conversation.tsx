@@ -10,6 +10,8 @@ import {
   ParakeetProvider,
   ParakeetView,
   useComposer,
+  useStatus,
+  useTimeline,
   type ParakeetSession,
   type ParakeetToolItem,
 } from "@fungi.computer/parakeet";
@@ -65,6 +67,37 @@ const renderAssistantAttachment = (reply: string) => (
   <GameShareCard reply={reply} />
 );
 
+/**
+ * Send one prompt into the open conversation, once, as its own delivery under
+ * the request ID it names. It never reads or replaces the composer's draft. It
+ * waits for the conversation to be observed, and sends only when the thread
+ * holds no message of the person's: a thread that has one (the prompt was
+ * admitted, or the person has already said something) is left alone.
+ */
+function SendPromptOnce({
+  prompt,
+  onSettled,
+}: {
+  prompt: Readonly<{ requestId: string; text: string }>;
+  onSettled?: (() => void) | undefined;
+}) {
+  const composer = useComposer();
+  const status = useStatus();
+  const timeline = useTimeline();
+  const done = useRef(false);
+  const live = status.observation.status === "live";
+  const hasMessage = [...timeline.settled, ...timeline.tail].some(
+    (item) => item.kind === "user_message",
+  );
+  useEffect(() => {
+    if (done.current || !live) return;
+    done.current = true;
+    if (!hasMessage) composer.sendPrompt(prompt.text, prompt.requestId);
+    onSettled?.();
+  }, [composer, hasMessage, live, onSettled, prompt]);
+  return null;
+}
+
 function ComposeDraft({
   prefill,
   onPrefilled,
@@ -78,7 +111,6 @@ function ComposeDraft({
   prefill: Readonly<{
     requestId: string;
     text: string;
-    send?: boolean;
   }> | null;
   onPrefilled: () => void;
 }) {
@@ -104,7 +136,6 @@ function ComposeDraft({
       setSeed({ mirror });
       if (prefill && handled.current !== prefill.requestId) {
         handled.current = prefill.requestId;
-        if (prefill.send) composer.send();
         onPrefilled();
       }
       return;
@@ -112,12 +143,10 @@ function ComposeDraft({
     if (!prefill || handled.current === prefill.requestId) return;
     handled.current = prefill.requestId;
     composer.setDraft(prefill.text);
-    if (prefill.send) composer.send();
     onPrefilled();
   }, [
     composer.draft,
     composer.setDraft,
-    composer.send,
     identity,
     mirror,
     mirror?.ready,
@@ -201,6 +230,11 @@ export function ParakeetConversation({
   draftIdentity: ParakeetDraftIdentity;
   connection: AppRoot | null;
   commands: ParakeetCommandRuntime;
+  /**
+   * Text for the composer, or, with `send`, a prompt to send as its own
+   * delivery under `requestId` (the composer's draft is never touched): it is
+   * sent only into a thread that holds no message of the person's.
+   */
   prefill?: Readonly<{
     requestId: string;
     text: string;
@@ -220,6 +254,8 @@ export function ParakeetConversation({
 }): React.JSX.Element {
   const ui = connection?.ui ?? null;
   const capabilities = connection?.capabilities;
+  const prompt = prefill?.send === true ? prefill : null;
+  const draftPrefill = prompt === null ? (prefill ?? null) : null;
   // What the host knows, so the conversation can speak plainly before a run fails.
   const hostFacts = useMemo(() => hostFactsFor(models, ui), [models, ui]);
   const onLink = useCallback(
@@ -267,10 +303,13 @@ export function ParakeetConversation({
       <ComposeDraft
         key={JSON.stringify([draftIdentity.agentId, draftIdentity.sessionId])}
         identity={draftIdentity}
-        prefill={prefill}
+        prefill={draftPrefill}
         loading={loading}
         onPrefilled={onPrefilled}
       >
+        {prompt === null ? null : (
+          <SendPromptOnce prompt={prompt} onSettled={onPrefilled} />
+        )}
         <ApprovalOwners
           key={draftIdentity.sessionId}
           capabilities={capabilities}

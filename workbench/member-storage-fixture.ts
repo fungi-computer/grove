@@ -9,7 +9,14 @@ import {
  * host's revision compare-and-set and claim. Two Grove frames given the same fixture
  * share it the way two frames of one member share the real store.
  */
-export function createFixtureMemberStorage(): AppStorage {
+export function createFixtureMemberStorage(
+  /** Whether this member may write the Team's layer, as an owner can. */
+  { owner = true }: { owner?: boolean } = {},
+): AppStorage {
+  const teamLayers = new Map<
+    string,
+    NonNullable<ResolvedAppStorage["member"]>
+  >();
   const layers = new Map<string, NonNullable<ResolvedAppStorage["member"]>>();
   const listeners = new Map<string, Set<(value: ResolvedAppStorage) => void>>();
   const notify = (key: string) =>
@@ -50,7 +57,13 @@ export function createFixtureMemberStorage(): AppStorage {
       }),
     claim: ({ key, scope, value }) =>
       Promise.resolve().then(() => {
-        if (scope !== "member") throw new AppStorageError("owner_required");
+        if (scope === "team") {
+          if (!owner) throw new AppStorageError("owner_required");
+          const held = teamLayers.get(key);
+          if (held !== undefined) return { ...held, claimed: false };
+          teamLayers.set(key, { value, revision: ++revision });
+          return { value, revision, claimed: true };
+        }
         const current = layers.get(key);
         if (current !== undefined) return { ...current, claimed: false };
         layers.set(key, { value, revision: ++revision });

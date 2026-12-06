@@ -15,6 +15,8 @@ import {
   type ReadonlyStore,
 } from "@fungi.computer/agar";
 import { appsOpen } from "@fungi.computer/agar/apps";
+import { appStorage } from "@fungi.computer/agar/storage";
+import { createFixtureMemberStorage } from "./member-storage-fixture.js";
 import type { GameSharePreview } from "../src/game-share-card.js";
 import { printsPanelPng } from "./prints-panel-image.js";
 import {
@@ -318,7 +320,7 @@ type PreviewFork = Readonly<{
  * The starter Agent's own look: not the default Shiitake's colours, so a
  * proof can tell the Agent's chosen avatar from a seeded one.
  */
-export const starterAgentAvatar = {
+const starterAgentAvatar = {
   ...seededAvatar("shiitake"),
   appearance: { cap: "#d9822b", capSpot: "#fbe3c4" },
 };
@@ -331,6 +333,10 @@ function previewSession(
   fork?: PreviewFork,
 ): Session {
   const admittedRequests = new Map<string, string>();
+  const admittedWork = new Map<
+    string,
+    { text: string; delivery: string; images: unknown }
+  >();
   const withdrawnRequests = new Set<string>();
   let chosenModel: ModelPreference | null = null;
   let gardenCalls = 0;
@@ -1126,6 +1132,9 @@ function previewSession(
     return Promise.resolve({ status: "accepted", commandId });
   }
 
+  /** What the starter Agent asks first when a new Team's setup begins. */
+  const setupQuestion =
+    "Hi, I'm Shiitake. Let's get you set up. First question: what will you mostly use Fungi for? Building apps, making images or video, or working on code?";
   const firstReply = {
     id: "first-reply",
     sequence: 1,
@@ -1152,6 +1161,39 @@ function previewSession(
   function replyInInbox(input: PromptCommand): Promise<Accepted> {
     if (withdrawnRequests.has(input.requestId))
       return Promise.reject(new Error("Request was withdrawn"));
+    promptAttempts.push({
+      sessionId,
+      requestId: input.requestId,
+      text: input.text,
+    });
+    // The Agent admits one request ID once: a repeat of the same work is the
+    // command it made, and a repeat that differs (other text, images or
+    // delivery) is refused as a conflict, as Shiitake's `sameAcceptedWork` does.
+    const earlier = admittedRequests.get(input.requestId);
+    if (earlier !== undefined) {
+      const before = admittedWork.get(input.requestId);
+      const same =
+        before?.text === input.text &&
+        before.delivery === input.delivery &&
+        JSON.stringify(before.images) === JSON.stringify(input.images);
+      return same
+        ? Promise.resolve({ status: "accepted", commandId: earlier })
+        : Promise.reject(
+            new Error(
+              "A different prompt was already sent under this request ID",
+            ),
+          );
+    }
+    admittedWork.set(input.requestId, {
+      text: input.text,
+      delivery: input.delivery,
+      images: input.images,
+    });
+    admittedPrompts.push({
+      sessionId,
+      requestId: input.requestId,
+      text: input.text,
+    });
     // A new Team's first conversation is empty, so its reply is the plain one.
     const reply =
       snapshot.messages.find((message) => message.value.role === "assistant") ??
@@ -1200,7 +1242,13 @@ function previewSession(
             value: {
               ...reply.value,
               content: [
-                { type: "text", text: `Local reply ${String(sequence)}.` },
+                {
+                  type: "text",
+                  text:
+                    scenario === "starter" && input.text === "Set me up"
+                      ? setupQuestion
+                      : `Local reply ${String(sequence)}.`,
+                },
               ],
               timestamp: Date.now(),
             },
@@ -1344,6 +1392,20 @@ function previewSession(
 }
 
 /** Only the existing directory/transport seam is substituted. All inbox UI is production. */
+/** Every prompt the preview Agent admitted, once per request ID, for proofs that count them. */
+export const admittedPrompts: {
+  sessionId: string;
+  requestId: string;
+  text: string;
+}[] = [];
+
+/** Every prompt request the preview Agent received, repeats and refusals included. */
+export const promptAttempts: {
+  sessionId: string;
+  requestId: string;
+  text: string;
+}[] = [];
+
 export function createGroveFixture(
   scenario: GroveScenario,
   openRequest: AppOpenRequest | null = null,
@@ -1354,6 +1416,8 @@ export function createGroveFixture(
   keyConnects = false,
   /** The Team's first Computer waits behind this many starts, itself included. */
   computerQueue?: number,
+  /** The Team's setup is still to do, so its first conversation is the setup. */
+  setupPending = false,
 ) {
   const initialVisibility = (): "hidden" | "visible" => "visible";
   const appContext = store({
@@ -1368,6 +1432,7 @@ export function createGroveFixture(
         media: models,
         git: "unknown" as const,
         terminal: "unknown" as const,
+        ...(setupPending && { completion: "pending" as const }),
         ...(computerQueue !== undefined && {
           computer: { state: "queued" as const, position: computerQueue },
         }),
@@ -1392,6 +1457,10 @@ export function createGroveFixture(
             ? "queued"
             : "idle";
   const capabilities = createCapabilityRegistry();
+  // A new Team's host keeps its claims: the first conversation and the Team's
+  // one setup prompt. Frames made from one fixture share this storage.
+  const storage = createFixtureMemberStorage();
+  if (scenario === "starter") capabilities.provide(appStorage, storage);
   if (scenario === "prints-panel")
     // The workbench has no media-role App; Open in Prints just resolves.
     capabilities.provide(appsOpen, {
@@ -1943,6 +2012,7 @@ export function createGroveFixture(
   const forkedTranscripts = new Map<string, SessionSnapshot["messages"]>();
   // Two frames of one Grove open the same Session: both see one transcript.
   const sharedSessions = new Map<string, Session>();
+  const startedSessions = new Map<string, string>();
   const services = {
     // The real app opens a first conversation by itself; the workbench does too.
     autoOpen: true,
@@ -1962,7 +2032,20 @@ export function createGroveFixture(
           memberInbox.remove(agentId, sessionId);
           return Promise.resolve(true);
         },
-        createSession: () => {
+        createSession: (requestId?: string) => {
+          // A new Team's host replays a request ID as the Session it made and
+          // makes a new Session for another: the first conversation is
+          // `<agent>-new`, a later one `<agent>-new-2`, and so on.
+          if (scenario === "starter" && requestId !== undefined) {
+            const known = startedSessions.get(requestId);
+            if (known !== undefined) return Promise.resolve(known);
+            const id =
+              startedSessions.size === 0
+                ? `${agentId}-new`
+                : `${agentId}-new-${String(startedSessions.size + 1)}`;
+            startedSessions.set(requestId, id);
+            return Promise.resolve(id);
+          }
           // A request that answers late: the new conversation is in view, empty,
           // while its Session is made.
           if (scenario === "start-slow-open")
@@ -2064,7 +2147,8 @@ export function createGroveFixture(
                 }
               : undefined,
           );
-          if (scenario === "two-frames") sharedSessions.set(sharedKey, session);
+          if (scenario === "two-frames" || scenario === "starter")
+            sharedSessions.set(sharedKey, session);
           // Grove seeds a conversation from its bounded read, then watches;
           // an unreadable Session fails both, as its owner would.
           const unreadable = (message: string): Session => ({
@@ -2106,6 +2190,7 @@ export function createGroveFixture(
   } satisfies InboxServices;
   return {
     connection: scenario === "disconnected" ? null : connection,
+    storage,
     services,
     /** What the host tells the frame about whether it can be seen. */
     setVisibility: (visibility: "hidden" | "visible") => {

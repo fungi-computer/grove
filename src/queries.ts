@@ -28,7 +28,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 /** The host owns directory and inbox data; Query owns their shared lifetime. */
-export function useConversationData(app: AppRoot | null) {
+function useConversationData(app: AppRoot | null) {
   const canRead =
     app?.capabilities.has(agentSessionRead) === true ||
     app?.capabilities.has(agentSessionWrite) === true;

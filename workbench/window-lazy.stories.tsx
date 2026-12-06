@@ -13,36 +13,11 @@ export default { title: "Grove window" } satisfies StoryDefault;
  * file that does not import the window itself: its Agents and Conversations
  * arrive as the lazy chunk they are in the build, so a proof can hold it back.
  */
-function ThroughAppStory({ chat = false }: { chat?: boolean }) {
+function ThroughAppStory() {
   const [fixture] = useState(() =>
-    createGroveFixture(
-      chat ? "starter" : "inbox",
-      chat
-        ? {
-            kind: "navigate",
-            requestId: "setup-lazy",
-            params: [{ key: "gill", value: "chat" }],
-          }
-        : null,
-      [],
-      "ready",
-    ),
+    createGroveFixture("inbox", null, [], "ready"),
   );
-  const [services] = useState(() =>
-    chat
-      ? {
-          ...fixture.services,
-          createClient: async (
-            options: Parameters<typeof fixture.services.createClient>[0],
-          ) => {
-            // Hold asynchronous client acquisition without sharing the real client
-            // chunk with the workbench's eagerly imported Session fixtures.
-            await fetch("/__grove-client-ready");
-            return fixture.services.createClient(options);
-          },
-        }
-      : fixture.services,
-  );
+  const services = fixture.services;
   const [queryClient] = useState(createQueryClient);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -66,4 +41,3 @@ function ThroughAppStory({ chat = false }: { chat?: boolean }) {
 }
 
 export const ThroughApp: Story = () => <ThroughAppStory />;
-export const SetupThroughApp: Story = () => <ThroughAppStory chat />;

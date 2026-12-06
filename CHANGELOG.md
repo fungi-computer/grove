@@ -1,5 +1,33 @@
 # @fungi.computer/grove
 
+## 0.34.0
+
+### Minor Changes
+
+- Changes since 0.33.12:
+
+  - fix(grove): send the setup prompt as its own delivery, only into an empty
+    thread
+  - fix(grove): resend the setup prompt only from a claim made for the open
+    conversation
+  - fix(grove): resend the setup prompt under its claimed request ID after a
+    reload
+  - fix(grove): send the setup prompt once per Team, on hosted Teams too
+  - fix(deployment): drive Grove's window in the journey and onboarding probe
+  - feat(grove): open a new Team's first conversation on the setup
+  - feat(grove): retire the chat widget; Grove is one window
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.37.0
+  - @fungi.computer/parakeet@0.21.14
+  - @fungi.computer/agar-browser@0.1.2
+  - @fungi.computer/session-wire@0.0.8
+  - @fungi.computer/shiitake@0.25.10
+  - @fungi.computer/shiitake-extensions@0.17.10
+
 ## 0.33.12
 
 ### Patch Changes

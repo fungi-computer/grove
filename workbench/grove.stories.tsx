@@ -12,13 +12,18 @@ import {
   issueIndexRead,
   type AppIssueIndexHandle,
 } from "@fungi.computer/agar/issues";
-import { appStorage, type AppStorage } from "@fungi.computer/agar/storage";
+import {
+  appStorage,
+  AppStorageError,
+  type AppStorage,
+} from "@fungi.computer/agar/storage";
 import { appsOpen, type AppOpenInput } from "@fungi.computer/agar/apps";
-import { ChatGillApp } from "../src/chat-gill.js";
 import { InboxApp } from "../src/inbox.js";
 import type { GroveLayout } from "../src/grove-layout.js";
 import {
+  admittedPrompts,
   createGroveFixture,
+  promptAttempts,
   type GroveScenario,
   publishedGameFixture,
 } from "./fixtures.js";
@@ -167,19 +172,11 @@ function withIssueIndex(
   };
 }
 
-/** What the dashboard tile of Grove's chat shows; absent, the full window. */
-type ChatTile = Readonly<{
-  /** M is the compact ask box, L the full timeline. */
-  size: "M" | "L";
-  /** A Free Team's credit left, as the host states it. */
-  credit?: string;
-}>;
-
 function Workbench({
   scenario = "inbox",
   narrow = false,
   tile = false,
-  chat,
+  floating = false,
   openRequest = null,
   unavailableSessionIds = [],
   models,
@@ -193,7 +190,8 @@ function Workbench({
   scenario?: GroveScenario;
   narrow?: boolean;
   tile?: boolean;
-  chat?: ChatTile;
+  /** A narrow floating window: the frame is as wide as the viewport (380 to 480px). */
+  floating?: boolean;
   openRequest?: AppOpenRequest | null;
   unavailableSessionIds?: readonly string[];
   /** The host's setup fact; omit for a host that does not say. */
@@ -219,7 +217,6 @@ function Workbench({
   );
   const { status, bar } = useWorkbenchStatusBar();
   const [opened, setOpened] = useState<AppOpenInput | null>(null);
-  const [fundingOpened, setFundingOpened] = useState(false);
   const connection = useMemo(
     () =>
       fixture.connection === null
@@ -251,31 +248,20 @@ function Workbench({
   useEffect(() => {
     const element = root.current;
     if (!element) throw new Error("Grove workbench mount is missing");
-    return mountApp(element, { name: "Grove", queryClient }, () =>
-      chat === undefined ? (
-        <InboxApp {...fixture} connection={connection} />
-      ) : (
-        <ChatGillApp
-          {...fixture}
-          connection={connection}
-          credit={chat.credit}
-          openFunding={() => {
-            setFundingOpened(true);
-          }}
-        />
-      ),
-    );
-  }, [fixture, connection, queryClient, chat]);
+    return mountApp(element, { name: "Grove", queryClient }, () => (
+      <InboxApp {...fixture} connection={connection} />
+    ));
+  }, [fixture, connection, queryClient]);
   return (
     <div
-      className={`mx-auto w-full ${narrow ? "max-w-[24rem]" : chat?.size === "L" ? "max-w-[36rem]" : tile || chat ? "max-w-[30.625rem]" : "max-w-[76rem]"}`}
+      className={`mx-auto w-full ${narrow ? "max-w-[24rem]" : floating ? "max-w-full" : tile ? "max-w-[30.625rem]" : "max-w-[76rem]"}`}
     >
       <div
-        className={`flex flex-col ${tile || chat?.size === "M" ? "h-[20.625rem]" : chat?.size === "L" && !narrow ? "h-[36rem]" : "h-[calc(100dvh-2*var(--spacing-xl))] min-h-96"}`}
+        className={`flex flex-col ${tile ? "h-[20.625rem]" : floating ? "h-[36rem]" : "h-[calc(100dvh-2*var(--spacing-xl))] min-h-96"}`}
         data-theme={theme}
       >
         <div
-          className="min-h-0 flex-1 [&_[data-chat-gill]]:h-full [&_[data-inbox-app]]:h-full"
+          className="min-h-0 flex-1 [&_[data-inbox-app]]:h-full"
           style={{ contain: "layout" }}
           ref={root}
         />
@@ -291,7 +277,6 @@ function Workbench({
             : "compose"}
         </p>
       )}
-      {fundingOpened ? <p role="status">Funding sheet opened</p> : null}
     </div>
   );
 }
@@ -342,151 +327,14 @@ export const WebsitesCollision = () => (
 );
 export const ThousandConversations = () => <Workbench scenario="thousand" />;
 export const Narrow = () => <Workbench narrow />;
+/** Grove in a narrow floating window: one column, a way back, a full-width composer. */
+export const Floating = () => <Workbench floating />;
 /** A third of a tiled desktop: a wide screen around a 490x330 Grove window. */
 export const Tile = () => <Workbench tile />;
 /** A tile too short for the setup steps: the setup card scrolls. */
 export const TileNoModel = () => (
   <Workbench tile scenario="no-agents" models="missing" />
 );
-/** Grove's chat as a dashboard tile (a surface Gill): no conversations yet. */
-export const ChatGillEmpty = () => (
-  <Workbench scenario="starter" models="ready" chat={{ size: "L" }} />
-);
-/**
- * The setup chat of a new person whose first Computer is queued behind a full
- * host: a place in line in one short row, not a failure.
- */
-export const ChatGillSetupQueued = () => (
-  <Workbench
-    scenario="starter"
-    models="ready"
-    computerQueue={3}
-    chat={{ size: "L" }}
-  />
-);
-/** The same setup chat on a phone. */
-export const ChatGillSetupQueuedPhone = () => (
-  <Workbench
-    narrow
-    scenario="starter"
-    models="ready"
-    computerQueue={1}
-    chat={{ size: "L" }}
-  />
-);
-/** The tile when its first conversation cannot start: the toast names why. */
-export const ChatGillStartFailed = () => (
-  <Workbench scenario="start-failed" models="ready" chat={{ size: "L" }} />
-);
-/** The same tile mid-conversation, its newest turn still running. */
-export const ChatGillLive = () => (
-  <Workbench models="ready" chat={{ size: "L" }} />
-);
-/** A Free Team with credit: the footer shows its credit and Start Pro. */
-export const ChatGillCreditFooter = () => (
-  <Workbench
-    scenario="starter"
-    models="ready"
-    chat={{ size: "L", credit: "$1.00" }}
-  />
-);
-/**
- * An Oyster with no model yet (`oyster try` on a laptop): the tile leads to
- * Model keys, and adding a key moves it on to the greeting and chips.
- */
-export const ChatGillNoModel = () => (
-  <Workbench
-    scenario="starter"
-    models="missing"
-    keyConnects
-    chat={{ size: "L" }}
-  />
-);
-/** The tile while the Agent directory loads: Shiitake's head, thinking. */
-export const ChatGillLoading = () => (
-  <Workbench scenario="loading" models="ready" chat={{ size: "L" }} />
-);
-/** The tile on a phone, where it fills the viewport. */
-export const ChatGillPhone = () => (
-  <Workbench
-    narrow
-    scenario="starter"
-    models="ready"
-    chat={{ size: "L", credit: "$1.00" }}
-  />
-);
-/** The compact ask box: a short tile shows the greeting without the large head. */
-export const ChatGillCompact = () => (
-  <Workbench scenario="starter" models="ready" chat={{ size: "M" }} />
-);
-/**
- * The dashboard tile and the full window of one Grove, open on the same
- * Session: a turn sent from the tile shows in the window as it streams.
- */
-export function ChatGillWithWindow() {
-  const [fixture] = useState(() =>
-    createGroveFixture(
-      "two-frames",
-      {
-        kind: "navigate",
-        requestId: "chat-gill-with-window",
-        params: [
-          { key: "agent", value: "gardener" },
-          { key: "session", value: "gardener-0" },
-        ],
-      },
-      [],
-      "ready",
-    ),
-  );
-  const tile = useRef<HTMLDivElement>(null);
-  const window = useRef<HTMLDivElement>(null);
-  const theme = useSyncExternalStore(
-    (onChange) =>
-      fixture.connection?.theme.subscribe(onChange) ?? (() => undefined),
-    () => fixture.connection?.theme.get(),
-  );
-  useEffect(() => {
-    const tileElement = tile.current;
-    const windowElement = window.current;
-    if (!tileElement || !windowElement)
-      throw new Error("Grove workbench mount is missing");
-    // Each frame is its own document in the host, so each has its own cache.
-    const stopTile = mountApp(
-      tileElement,
-      { name: "Grove", queryClient: createQueryClient() },
-      () => <ChatGillApp {...fixture} />,
-    );
-    const stopWindow = mountApp(
-      windowElement,
-      { name: "Grove", queryClient: createQueryClient() },
-      () => <InboxApp {...fixture} />,
-    );
-    return () => {
-      stopTile();
-      stopWindow();
-    };
-  }, [fixture]);
-  return (
-    <div
-      className="mx-auto flex h-[calc(100dvh-2*var(--spacing-xl))] min-h-96 w-full max-w-[90rem] gap-md"
-      data-theme={theme}
-    >
-      <div
-        className="h-full w-[36rem] flex-none [&_[data-chat-gill]]:h-full"
-        data-frame="tile"
-        ref={tile}
-        style={{ contain: "layout" }}
-      />
-      <div
-        className="h-full min-w-0 flex-1 [&_[data-inbox-app]]:h-full"
-        data-frame="window"
-        ref={window}
-        style={{ contain: "layout" }}
-      />
-    </div>
-  );
-}
 export const Loading = () => <Workbench scenario="loading" />;
 export const EmptyConversations = () => <Workbench scenario="empty" />;
 export const FailedStart = () => <Workbench scenario="start-failed" />;
@@ -781,3 +629,152 @@ export function UnfundedTeam() {
     </>
   );
 }
+
+/**
+ * A new Team's Grove open in two frames at once (two tabs, or two devices): the
+ * same Agent, Sessions and storage. `member` makes the second frame a member
+ * who may not run setup. The setup prompt must reach the Agent once.
+ */
+function SetupFrames({
+  member = false,
+  preclaimed = false,
+  single = false,
+}: {
+  member?: boolean;
+  /** One frame only, as a person has Grove open on a new Team. */
+  single?: boolean;
+  /** The claim was made for the first conversation, then the page reloaded before the prompt went out. */
+  preclaimed?: boolean;
+}) {
+  const [fixture] = useState(() => {
+    const created = createGroveFixture(
+      "starter",
+      null,
+      [],
+      "ready",
+      undefined,
+      false,
+      undefined,
+      true,
+    );
+    if (preclaimed)
+      void created.storage.claim({
+        key: "setup-prompt",
+        scope: "team",
+        value: {
+          requestId: "claimed-before-reload",
+          sessionId: "shiitake-new",
+        },
+      });
+    return created;
+  });
+  const [generation, setGeneration] = useState(0);
+  // The host's status bar, where a narrow window's way back to the list lives.
+  const { status, bar } = useWorkbenchStatusBar();
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  const first = useRef<HTMLDivElement>(null);
+  const second = useRef<HTMLDivElement>(null);
+  const [sent, setSent] = useState(admittedPrompts.length);
+  const [attempts, setAttempts] = useState(promptAttempts.length);
+  useEffect(() => {
+    admittedPrompts.length = 0;
+    promptAttempts.length = 0;
+    setSent(0);
+    setAttempts(0);
+  }, []);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSent(admittedPrompts.length);
+      setAttempts(promptAttempts.length);
+    }, 100);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+  useEffect(() => {
+    const mount = (element: HTMLDivElement | null, asMember: boolean) => {
+      if (!element || !fixture.connection) throw new Error("Missing frame");
+      const base = fixture.connection;
+      const storage: AppStorage = asMember
+        ? {
+            ...fixture.storage,
+            claim: (input) =>
+              input.scope === "team"
+                ? Promise.reject(new AppStorageError("owner_required"))
+                : fixture.storage.claim(input),
+          }
+        : fixture.storage;
+      const registry = createCapabilityRegistry();
+      registry.provide(appStorage, storage);
+      const connection: AppRoot = {
+        ...base,
+        ui: { ...base.ui, ...statusRef.current },
+        capabilities: {
+          version: base.capabilities.version,
+          subscribe: (listener) => base.capabilities.subscribe(listener),
+          has: (contract) =>
+            registry.has(contract) || base.capabilities.has(contract),
+          require: (contract) =>
+            registry.has(contract)
+              ? registry.require(contract)
+              : base.capabilities.require(contract),
+        },
+      };
+      return mountApp(
+        element,
+        { name: "Grove", queryClient: createQueryClient() },
+        () => <InboxApp {...fixture} connection={connection} />,
+      );
+    };
+    const stops = [
+      mount(first.current, false),
+      ...(single ? [] : [mount(second.current, member)]),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [fixture, member, generation, single]);
+  const deleteAll = async () => {
+    const client = fixture.services.createClient({
+      baseUrl: "https://grove-preview.invalid/shiitake",
+      fetch: () => Promise.reject(new Error("Local Agent must not fetch")),
+    });
+    await client.deleteSession("shiitake-new");
+    setGeneration((value) => value + 1);
+  };
+  return (
+    <div className="flex h-[calc(100dvh-2*var(--spacing-xl))] min-h-96 flex-col gap-md">
+      <output aria-label="Setup prompts sent" data-prompts={sent}>
+        {sent}
+      </output>
+      <output aria-label="Setup prompt requests" data-attempts={attempts}>
+        {attempts}
+      </output>
+      <button
+        type="button"
+        onClick={() => {
+          setGeneration((value) => value + 1);
+        }}
+      >
+        Reload frames
+      </button>
+      <button type="button" onClick={() => void deleteAll()}>
+        Delete every conversation and reload
+      </button>
+      <div className="flex min-h-0 flex-1 gap-md">
+        <div className="min-w-0 flex-1" data-frame="first" ref={first} />
+        {single ? null : (
+          <div className="min-w-0 flex-1" data-frame="second" ref={second} />
+        )}
+      </div>
+      {single ? bar : null}
+    </div>
+  );
+}
+export const SetupTwoFrames = () => <SetupFrames />;
+/** One Grove frame on a new Team: the window the staging journey drives. */
+export const SetupOneFrame = () => <SetupFrames single />;
+export const SetupOwnerAndMember = () => <SetupFrames member />;
+/** The claim was made, then the page reloaded before the prompt was sent. */
+export const SetupClaimedBeforeSend = () => <SetupFrames preclaimed />;
