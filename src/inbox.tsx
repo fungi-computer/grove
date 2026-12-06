@@ -31,6 +31,7 @@ import {
   converses,
   defaultAgent,
   listedInboxRows,
+  type InboxRow,
   type InboxOpenSessionState,
 } from "./inbox-model.js";
 import {
@@ -1175,6 +1176,58 @@ function ConnectedInbox({
   // pick up": it must not start a conversation and leave the view.
   // Opening a creation dialog is the person's own choice: it ends the
   // automatic start for good, so nothing starts behind it or after it closes.
+  // A Grove too narrow for its list (Quick chat's window is one) must not stop
+  // on an empty "Pick up a conversation" pane with no composer: it opens the
+  // most recent conversation, ready to type. With nothing to pick up, the
+  // automatic start below gives the same: a fresh composer. Once per mount, so
+  // a person who deleted or left that conversation is not pulled back in.
+  const resumedRecent = useRef(false);
+  const [readyToType, setReadyToType] = useState(false);
+  const recent = listedInboxRows(view).reduce<InboxRow | null>(
+    (latest, row) =>
+      latest === null || row.lastActivityAt > latest.lastActivityAt
+        ? row
+        : latest,
+    null,
+  );
+  useEffect(() => {
+    if (
+      services.autoOpen !== true ||
+      resumedRecent.current ||
+      measuredDesktop !== false ||
+      !connection ||
+      recent === null ||
+      websitesOnly ||
+      websites.selected !== undefined ||
+      openConversation ||
+      pendingSelection !== null ||
+      openRequest !== null ||
+      creation !== null ||
+      directoryLoading ||
+      loadingSessions ||
+      startingAgentId !== null ||
+      startingRef.current
+    )
+      return;
+    resumedRecent.current = true;
+    setReadyToType(true);
+    selectSession(recent.agentId, recent.sessionId);
+  }, [
+    connection,
+    creation,
+    directoryLoading,
+    loadingSessions,
+    measuredDesktop,
+    openConversation,
+    openRequest,
+    pendingSelection,
+    recent,
+    selectSession,
+    services.autoOpen,
+    startingAgentId,
+    websites.selected,
+    websitesOnly,
+  ]);
   const autoStarted = useRef(false);
   useEffect(() => {
     if (creation !== null) autoStarted.current = true;
@@ -1197,6 +1250,7 @@ function ConnectedInbox({
     )
       return;
     autoStarted.current = true;
+    setReadyToType(true);
     void startConversation(startAgent.agentId, "auto");
   }, [
     canWriteAgent,
@@ -1816,7 +1870,7 @@ function ConnectedInbox({
             agent={startingAgent}
             draft={startDraft.draft}
             onDraft={startDraft.change}
-            autoFocus={desktop}
+            autoFocus={desktop || readyToType}
           />
         ) : pendingSelection !== null && openConversation === null ? (
           <LoadingState
@@ -1841,7 +1895,7 @@ function ConnectedInbox({
             onForked={onForked}
             onOpen={openBeside}
             models={appContext?.setup?.models}
-            autoFocus={desktop && creation === null}
+            autoFocus={(desktop || readyToType) && creation === null}
             opening={locked}
             agentName={openAgent?.name}
           />

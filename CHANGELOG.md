@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.34.2
+
+### Patch Changes
+
+- Changes since 0.34.1:
+
+  - fix(grove): open Quick chat on the latest conversation, ready to type
+
 ## 0.34.1
 
 ### Patch Changes
