@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.34.1
+
+### Patch Changes
+
+- Changes since 0.34.0:
+
+  - fix(grove): settle a first conversation that a host leaves hanging
+
 ## 0.34.0
 
 ### Minor Changes

@@ -72,6 +72,7 @@ import { useAppContext, useWindowStatus } from "@fungi.computer/agar/react";
 import { queryKeys } from "@fungi.computer/agar/query";
 import { appStorage } from "@fungi.computer/agar/storage";
 import { firstSessionRequestId } from "./first-session.js";
+import { defaultStartDeadlines, withDeadline } from "./deadline.js";
 import type { ConversationTarget } from "@fungi.computer/parakeet/conversation-view";
 import {
   claimSetupPrompt,
@@ -316,11 +317,16 @@ function ConnectedInbox({
     directory.isPending && (connection?.capabilities.has(agentList) ?? true);
   const error = directory.error?.message ?? null;
   const creatingAgent = createAgentMutation.isPending;
+  const deadlines = { ...defaultStartDeadlines, ...services.deadlines };
   const startMutation = useMutation({
     mutationFn: (intent: { agentId: string; requestId: string }) => {
       if (!connection) throw new Error("No App connection");
-      return withAgentClient(connection, intent.agentId, services, (client) =>
-        client.createSession(intent.requestId),
+      return withDeadline(
+        withAgentClient(connection, intent.agentId, services, (client) =>
+          client.createSession(intent.requestId),
+        ),
+        deadlines.sessionMs,
+        "Creating the conversation",
       );
     },
   });
@@ -605,7 +611,7 @@ function ConnectedInbox({
   const conversationShown =
     !!openConversation || websites.selected !== undefined;
   const startConversation = useCallback(
-    async (agentId: string, cause: "person" | "auto" = "person") => {
+    async (agentId: string, startCause: "person" | "auto" = "person") => {
       if (
         !connection ||
         !conversationView ||
@@ -614,7 +620,7 @@ function ConnectedInbox({
       )
         return "Conversation creation is unavailable.";
       // Grove's own first conversation never competes with a person's choice.
-      const request = conversationView.create(cause);
+      const request = conversationView.create(startCause);
       if (!request.accepted || request.ticket === null) return undefined;
       const ticket = request.ticket;
       try {
@@ -626,9 +632,13 @@ function ConnectedInbox({
             : {
                 agentId,
                 requestId:
-                  cause === "auto" && memberStorage !== undefined
-                    ? await firstSessionRequestId(memberStorage, () =>
-                        sessionCreateRequests.request.generate(),
+                  startCause === "auto" && memberStorage !== undefined
+                    ? await withDeadline(
+                        firstSessionRequestId(memberStorage, () =>
+                          sessionCreateRequests.request.generate(),
+                        ),
+                        deadlines.claimMs,
+                        "Saving the first conversation",
                       )
                     : sessionCreateRequests.request.generate(),
               };
@@ -652,7 +662,7 @@ function ConnectedInbox({
           () => conversationView.created(ticket, { agentId, sessionId }),
         );
         if (placed.accepted) {
-          if (cause === "auto") setSetupTarget({ agentId, sessionId });
+          if (startCause === "auto") setSetupTarget({ agentId, sessionId });
           if (startMutation.isError) startMutation.reset();
           websites.clear();
           setWebsitesOnly(false);
@@ -668,6 +678,16 @@ function ConnectedInbox({
       } catch (cause: unknown) {
         if (conversationView.snapshot().state.creating?.ticket !== ticket) {
           console.warn("Abandoned Grove conversation creation failed", cause);
+          // A route change can release the automatic start while its Session
+          // is still being made. When nothing else took the pane, the failure
+          // is still the person's to hear: they see an empty Grove otherwise.
+          const now = conversationView.snapshot().state;
+          if (
+            startCause === "auto" &&
+            now.creating === null &&
+            shownConversation(now) === null
+          )
+            reportOpeningFailure(conversationStartFailure(cause));
           return undefined;
         }
         conversationView.createFailed(request.ticket);
@@ -686,7 +706,11 @@ function ConnectedInbox({
         }
         // With a conversation open the failure is a toast; the empty state
         // keeps its Retry card.
-        if (cause instanceof ConversationCodeUnavailable || conversationShown)
+        if (
+          cause instanceof ConversationCodeUnavailable ||
+          conversationShown ||
+          startCause === "auto"
+        )
           reportOpeningFailure(conversationStartFailure(cause));
         return cause instanceof Error
           ? cause.message
@@ -698,6 +722,7 @@ function ConnectedInbox({
       conversationShown,
       reportOpeningFailure,
       conversationView,
+      deadlines.claimMs,
       memberStorage,
       startingAgentId,
       startMutation.isError,
@@ -1211,8 +1236,12 @@ function ConnectedInbox({
     )
       return;
     setupClaimed.current = true;
-    claimSetupPrompt(memberStorage, setupTarget.sessionId, () =>
-      correlationKey(),
+    withDeadline(
+      claimSetupPrompt(memberStorage, setupTarget.sessionId, () =>
+        correlationKey(),
+      ),
+      deadlines.setupClaimMs,
+      "Saving the setup",
     ).then(
       (requestId) => {
         if (requestId === null) return;
@@ -1231,6 +1260,7 @@ function ConnectedInbox({
       },
     );
   }, [
+    deadlines.setupClaimMs,
     memberStorage,
     openConversation,
     reportOpeningFailure,

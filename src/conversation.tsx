@@ -1,3 +1,4 @@
+import type { StartDeadlines } from "./deadline.js";
 import { openAppAgent, type AppAgent } from "@fungi.computer/agar/agents";
 import type {
   AgentAccessOperation,
@@ -34,6 +35,8 @@ export type InboxServices = Readonly<{
   ) => InboxClient | Promise<InboxClient>;
   /** Open a conversation with the first Agent when there is nothing to pick up. */
   autoOpen?: boolean;
+  /** How long each step of starting a conversation may wait; absent, the defaults. */
+  deadlines?: Partial<StartDeadlines>;
   renderConversation?: (
     open: OpenConversation,
     composeDraft: Readonly<{
