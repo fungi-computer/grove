@@ -1,5 +1,4 @@
 import {
-  Suspense,
   createContext,
   useCallback,
   useContext,
@@ -9,15 +8,10 @@ import {
   type ReactNode,
 } from "react";
 import type { AppRoot } from "@fungi.computer/agar";
-import { appStorage, AppStorageError } from "@fungi.computer/agar/storage";
+import { appStorage } from "@fungi.computer/agar/storage";
 import { DraftMirror } from "./draft-mirror.js";
-import { lazyGroveModule, ModuleLoadBoundary } from "./lost-module.js";
 
 const Context = createContext<DraftMirror | null | undefined>(undefined);
-const DraftConflictToast = lazyGroveModule(async () => {
-  const module = await import("./draft-conflict-toast.js");
-  return module.DraftConflictToast;
-});
 
 /** The App connection owns one mirror across all of its conversation panes. */
 export function DraftMirrorProvider({
@@ -41,27 +35,20 @@ export function DraftMirrorProvider({
     version: number;
     mirror: DraftMirror;
   }>();
-  const [conflict, setConflict] = useState<{ mirror: DraftMirror }>();
   useEffect(() => {
     if (connection === null) return;
     const mirror: DraftMirror = new DraftMirror(
       connection.capabilities.has(appStorage)
         ? connection.capabilities.require(appStorage)
         : null,
-      (cause) => {
-        if (cause instanceof AppStorageError && cause.code === "conflict") {
-          setConflict({ mirror });
-          return;
-        }
-        // Any other failure stays in the composer footer's save status; a
-        // toast there would cover the Send key.
-      },
+      // Failures show as the conversation's save toast; the mirror itself
+      // settles a conflicting save once that save has finished.
+      () => undefined,
     );
     setOwner({ connection, version, mirror });
     void mirror.start();
     return () => {
       mirror.close();
-      setConflict(undefined);
     };
   }, [connection, version]);
   return (
@@ -75,13 +62,6 @@ export function DraftMirrorProvider({
       }
     >
       {children}
-      {conflict ? (
-        <ModuleLoadBoundary>
-          <Suspense fallback={null}>
-            <DraftConflictToast conflict={conflict} />
-          </Suspense>
-        </ModuleLoadBoundary>
-      ) : null}
     </Context.Provider>
   );
 }

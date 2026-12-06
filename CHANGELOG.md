@@ -1,5 +1,25 @@
 # @fungi.computer/grove
 
+## 0.33.12
+
+### Patch Changes
+
+- Changes since 0.33.11:
+
+  - fix(chat): answer Other in the composer, queue in order, reopen the feed,
+    and show quiet states
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.36.0
+  - @fungi.computer/parakeet@0.21.13
+  - @fungi.computer/shiitake-extensions@0.17.9
+  - @fungi.computer/agar-browser@0.1.1
+  - @fungi.computer/session-wire@0.0.7
+  - @fungi.computer/shiitake@0.25.9
+  - @fungi.computer/knapsack@0.4.48
+
 ## 0.33.11
 
 ### Patch Changes

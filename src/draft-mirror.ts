@@ -37,6 +37,10 @@ export class DraftMirror {
   private edited = new Set<string>();
   private saving = false;
   private retrying = false;
+  /** A save lost the race: settle it once the save has finished. */
+  private conflictToSettle = false;
+  /** Automatic settles since the last good save, so a stubborn conflict cannot loop. */
+  private autoSettles = 0;
   private failure = false;
   private limited = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -196,6 +200,16 @@ export class DraftMirror {
     return this.failure && this.limited;
   }
 
+  /** Whether any message has a conflict to settle. */
+  hasConflicts() {
+    return this.conflicts.size > 0;
+  }
+
+  /** Whether the last save failed. */
+  saveFailed() {
+    return this.failure;
+  }
+
   conflicted(owner: ParakeetDraftIdentity) {
     return this.conflicts.has(keyOf(owner));
   }
@@ -244,7 +258,9 @@ export class DraftMirror {
       this.timer = undefined;
     }
     if (!this.failure) {
+      this.conflictToSettle = true;
       this.setError(new AppStorageError("conflict"));
+      this.settleConflict();
     }
   }
 
@@ -273,7 +289,10 @@ export class DraftMirror {
           this.discardSettled(key);
         }
       }
+      this.autoSettles = 0;
     } catch (cause) {
+      this.conflictToSettle =
+        cause instanceof AppStorageError && cause.code === "conflict";
       this.setError(cause);
     } finally {
       this.saving = false;
@@ -281,8 +300,20 @@ export class DraftMirror {
         this.checkForeign();
         this.publish();
         this.schedule();
+        // A save that lost the race finds out what the other device wrote,
+        // now that `retry` is allowed to run, so the person can choose.
+        this.settleConflict();
       }
     }
+  }
+
+  /** Find out what the other device wrote, once, if a conflict is waiting to be settled. */
+  private settleConflict() {
+    if (!this.conflictToSettle) return;
+    this.conflictToSettle = false;
+    if (this.hasConflicts() || this.autoSettles >= 3) return;
+    this.autoSettles += 1;
+    void this.retry();
   }
 
   close() {

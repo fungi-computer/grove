@@ -38,11 +38,18 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  Suspense,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { useDraftMirror } from "./draft-mirror-provider.js";
+import { lazyGroveModule, ModuleLoadBoundary } from "./lost-module.js";
+
+const DraftStatusToast = lazyGroveModule(async () => {
+  const module = await import("./draft-conflict-toast.js");
+  return module.DraftStatusToast;
+});
 
 // The same Session footer entries the TUI mounts (apps/tui/src/cli.tsx).
 const sessionClients = [
@@ -122,58 +129,27 @@ function ComposeDraft({
     if (seeded) mirror?.stage(identity, composer.draft);
   }, [composer.draft, identity, mirror, seeded]);
   if (!seeded) return loading ?? null;
-  const status = mirror?.status(identity);
+  // Saving and restoring are silent. Only trouble the person must know about
+  // (a failed save, or another device's edit) shows, as one toast.
+  const trouble =
+    mirror !== null &&
+    mirror !== undefined &&
+    (mirror.conflicted(identity) ||
+      (mirror.saveFailed() && !mirror.hasConflicts()));
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1">{children}</div>
-      {mirror && (
-        <div
-          className="flex h-6 shrink-0 items-center justify-end gap-2 px-2 text-xs text-base-content/60"
-          data-draft-status={status}
-        >
-          <span role="status">
-            {status === "restored"
-              ? "Draft restored"
-              : status === "saving"
-                ? "Saving…"
-                : status === "not-saved"
-                  ? mirror.atStorageLimit()
-                    ? "Not saved: storage limit reached"
-                    : "Not saved"
-                  : "Text saved"}
-          </span>
-          {mirror.conflicted(identity) ? (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  mirror.choose(identity, "local");
-                }}
-              >
-                Keep mine
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  mirror.choose(identity, "saved");
-                  composer.setDraft(mirror.text(identity));
-                }}
-              >
-                Use saved
-              </button>
-            </>
-          ) : status === "not-saved" ? (
-            <button
-              type="button"
-              onClick={() => {
-                void mirror.retry();
-              }}
-            >
-              Retry
-            </button>
-          ) : null}
-        </div>
-      )}
+    <div className="h-full min-h-0">
+      {children}
+      {trouble ? (
+        <ModuleLoadBoundary>
+          <Suspense fallback={null}>
+            <DraftStatusToast
+              mirror={mirror}
+              identity={identity}
+              onUseOther={composer.setDraft}
+            />
+          </Suspense>
+        </ModuleLoadBoundary>
+      ) : null}
     </div>
   );
 }
