@@ -1,5 +1,12 @@
 # @fungi.computer/grove
 
+## 0.34.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.21.18
+
 ## 0.34.5
 
 ### Patch Changes
