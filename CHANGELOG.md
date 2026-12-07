@@ -1,5 +1,28 @@
 # @fungi.computer/grove
 
+## 0.35.0
+
+### Minor Changes
+
+- Changes since 0.34.6:
+
+  - feat(repository): count errors rebuilt without their cause
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.2.0
+  - @fungi.computer/agar@0.38.0
+  - @fungi.computer/caps@0.18.0
+  - @fungi.computer/parakeet@0.21.19
+  - @fungi.computer/session-wire@0.0.10
+  - @fungi.computer/shiitake@0.25.13
+  - @fungi.computer/knapsack@0.4.50
+  - @fungi.computer/shiitake-extensions@0.17.13
+  - @fungi.computer/approvals@0.4.3
+
 ## 0.34.6
 
 ### Patch Changes
