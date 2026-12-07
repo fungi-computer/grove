@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/grove",
-  "version": "0.34.2",
+  "version": "0.34.3",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit",
     "lint": "eslint src workbench test backend .ladle --max-warnings=0"
@@ -12,8 +12,8 @@
     "@fungi.computer/caps": "0.17.1",
     "@fungi.computer/knapsack": "0.4.48",
     "@fungi.computer/maosaico": "0.3.0",
-    "@fungi.computer/parakeet": "0.21.14",
-    "@fungi.computer/shiitake": "0.25.10",
+    "@fungi.computer/parakeet": "0.21.15",
+    "@fungi.computer/shiitake": "0.25.11",
     "@fungi.computer/sigils": "0.3.2",
     "@fungi.computer/sprite": "0.2.3",
     "@fungi.computer/sprite-zdog": "0.3.3",
@@ -27,7 +27,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "zod": "4.4.3",
-    "@fungi.computer/shiitake-extensions": "0.17.10",
+    "@fungi.computer/shiitake-extensions": "0.17.11",
     "@fungi.computer/gills": "0.4.0",
     "@fungi.computer/session-wire": "0.0.8",
     "@fungi.computer/agar-browser": "0.1.2"
@@ -36,7 +36,7 @@
     "@fungi.computer/capnweb": "0.12.0-fungi.0",
     "@fungi.computer/watchdog": "0.1.8",
     "@cloudflare/workers-types": "5.20260828.1",
-    "@fungi.computer/parakeet-testing": "0.3.10",
+    "@fungi.computer/parakeet-testing": "0.3.11",
     "@ladle/react": "5.1.1",
     "@tailwindcss/vite": "4.2.1",
     "@types/react": "18.3.3",
