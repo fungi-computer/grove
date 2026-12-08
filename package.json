@@ -1,19 +1,19 @@
 {
   "name": "@fungi.computer/grove",
-  "version": "0.35.3",
+  "version": "0.35.4",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit",
     "lint": "eslint src workbench test backend .ladle --max-warnings=0"
   },
   "dependencies": {
-    "@fungi.computer/agar": "0.38.1",
+    "@fungi.computer/agar": "0.38.2",
     "@fungi.computer/approvals": "0.4.3",
     "@fungi.computer/cairn": "0.1.1",
     "@fungi.computer/caps": "0.18.1",
-    "@fungi.computer/knapsack": "0.4.50",
+    "@fungi.computer/knapsack": "0.4.51",
     "@fungi.computer/maosaico": "0.3.0",
-    "@fungi.computer/parakeet": "0.21.22",
-    "@fungi.computer/shiitake": "0.25.14",
+    "@fungi.computer/parakeet": "0.21.23",
+    "@fungi.computer/shiitake": "0.25.15",
     "@fungi.computer/sigils": "0.3.2",
     "@fungi.computer/sprite": "0.2.3",
     "@fungi.computer/sprite-zdog": "0.3.3",
@@ -27,16 +27,16 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "zod": "4.4.3",
-    "@fungi.computer/shiitake-extensions": "0.17.14",
+    "@fungi.computer/shiitake-extensions": "0.17.15",
     "@fungi.computer/gills": "0.4.0",
-    "@fungi.computer/session-wire": "0.0.11",
-    "@fungi.computer/agar-browser": "0.2.1"
+    "@fungi.computer/session-wire": "0.0.12",
+    "@fungi.computer/agar-browser": "0.2.2"
   },
   "devDependencies": {
     "@fungi.computer/capnweb": "0.12.0-fungi.0",
     "@fungi.computer/watchdog": "0.2.0",
     "@cloudflare/workers-types": "5.20260828.1",
-    "@fungi.computer/parakeet-testing": "0.3.14",
+    "@fungi.computer/parakeet-testing": "0.3.15",
     "@ladle/react": "5.1.1",
     "@tailwindcss/vite": "4.2.1",
     "@types/react": "18.3.3",
