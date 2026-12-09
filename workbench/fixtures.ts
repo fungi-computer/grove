@@ -183,6 +183,7 @@ export type GroveScenario =
   | "conversation-queued"
   | "conversation-failed"
   | "failed-turn-retry"
+  | "credit-refused"
   | "admission-retry"
   | "conversation-interrupted"
   | "conversation-cancelled"
@@ -359,6 +360,7 @@ function previewSession(
     status === "idle" &&
     ![
       "conversation-failed",
+      "credit-refused",
       "conversation-interrupted",
       "conversation-cancelled",
     ].includes(scenario);
@@ -834,6 +836,63 @@ function previewSession(
           outcome: "completed",
           sequence: 5,
           diagnostic: null,
+        },
+      ],
+    };
+  }
+  if (scenario === "credit-refused") {
+    // Exactly what the Hub saves when a Team with no credit sends a chat.
+    snapshot = {
+      ...snapshot,
+      activity: idleActivity,
+      progress: null,
+      messages: [
+        ...snapshot.messages,
+        {
+          id: "credit-refusal",
+          sequence: 2,
+          commandId: null,
+          value: {
+            role: "assistant",
+            api: "hub-admission",
+            provider: "hub",
+            model: "admission",
+            content: [
+              {
+                type: "text",
+                text: "This model needs more credit than your Team has. Add credit or start Pro in [Billing](https://hub.example/teams/demo/billing#team-billing), or pick a smaller model such as Luna.",
+              },
+            ],
+            stopReason: "error",
+            errorMessage: "insufficient_balance",
+            modelFailure: {
+              provider: "hub",
+              cause: { code: "insufficient_credit" },
+            },
+            timestamp: Date.now(),
+            usage: {
+              input: 0,
+              output: 0,
+              cacheRead: 0,
+              cacheWrite: 0,
+              totalTokens: 0,
+              cost: {
+                input: 0,
+                output: 0,
+                cacheRead: 0,
+                cacheWrite: 0,
+                total: 0,
+              },
+            },
+          },
+        },
+      ],
+      terminals: [
+        {
+          commandId,
+          outcome: "failed",
+          sequence: 3,
+          diagnostic: "insufficient_balance",
         },
       ],
     };
@@ -1447,6 +1506,7 @@ export function createGroveFixture(
           scenario === "two-frames" ||
           scenario === "conversation-answered-inbox-lag" ||
           scenario === "conversation-failed" ||
+          scenario === "credit-refused" ||
           scenario === "failed-turn-retry" ||
           scenario === "conversation-interrupted" ||
           scenario === "conversation-cancelled"
@@ -1711,6 +1771,7 @@ export function createGroveFixture(
       const errored =
         (scenario === "row-states" && agentId === "librarian" && index === 0) ||
         scenario === "conversation-failed" ||
+        scenario === "credit-refused" ||
         scenario === "failed-turn-retry" ||
         scenario === "conversation-interrupted";
       return {

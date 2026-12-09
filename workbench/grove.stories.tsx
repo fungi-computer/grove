@@ -541,6 +541,7 @@ export const ConversationFailed = () => (
 export const FailedTurnRetry = () => (
   <Conversation scenario="failed-turn-retry" />
 );
+export const CreditRefused = () => <Conversation scenario="credit-refused" />;
 export const ConversationInterrupted = () => (
   <Conversation scenario="conversation-interrupted" />
 );

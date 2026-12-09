@@ -15,16 +15,11 @@ import {
   type ParakeetSession,
   type ParakeetToolItem,
 } from "@fungi.computer/parakeet";
-import type {
-  AppRoot,
-  SetupNeed,
-  SetupOutcome,
-  SetupState,
-} from "@fungi.computer/agar";
+import type { AppRoot, SetupState } from "@fungi.computer/agar";
 import { queryKeys } from "@fungi.computer/agar/query";
 import { useQueryClient } from "@tanstack/react-query";
 import type { RowV1 } from "@fungi.computer/gills";
-import { openAdmissionLink } from "./admission-link.js";
+import { openAdmissionLink, openBilling } from "./admission-link.js";
 import { showConversationToast } from "./conversation-toast.js";
 import type {
   ParakeetCommandRuntime,
@@ -191,9 +186,15 @@ function ComposeDraft({
  */
 export function hostFactsFor(
   models: SetupState | undefined,
-  ui: Readonly<{ openSetup(need: SetupNeed): Promise<SetupOutcome> }> | null,
+  ui: Pick<AppRoot["ui"], "openSetup" | "openTeamBilling" | "showToast"> | null,
 ) {
   return {
+    addCredit:
+      ui === null
+        ? undefined
+        : () => {
+            openBilling(ui);
+          },
     modelSetup:
       models === undefined || models === "unknown"
         ? undefined
