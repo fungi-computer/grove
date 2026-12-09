@@ -1,10 +1,15 @@
 import { AgentHead, ShiitakeAvatar } from "./agent-head.js";
 import type { AppAgent } from "@fungi.computer/agar/agents";
+import {
+  STATUS_DELAY_MS,
+  useShowAfter,
+} from "@fungi.computer/caps/lib/show-after";
 
 /**
  * Grove's one loading state: a head, thinking. Once the Agent is known the head
  * is its own; before that (the directory is still loading) it is Shiitake the
- * mascot, the same Sprite character.
+ * mascot, the same Sprite character. It keeps its room from the first frame
+ * but says nothing for the first second, so a quick open never flashes it.
  */
 export function HeadLoading({
   agent,
@@ -15,9 +20,11 @@ export function HeadLoading({
   message: string;
   showHead?: boolean;
 }) {
+  const shown = useShowAfter(true, { delayMs: STATUS_DELAY_MS });
   return (
     <div
-      className="m-auto flex flex-col items-center gap-sm text-center"
+      className="m-auto flex flex-col items-center gap-sm text-center transition-opacity duration-150 motion-reduce:transition-none"
+      style={{ opacity: shown ? 1 : 0 }}
       data-head-loading
       role="status"
     >

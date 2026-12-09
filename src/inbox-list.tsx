@@ -11,7 +11,7 @@ import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Trash2 } from "lucide-react";
 import { ActionRow } from "@fungi.computer/caps/components/action-row";
 import { DataListHeading } from "@fungi.computer/caps/components/data-list";
-import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
+import { RowsSkeleton } from "./pane-loading.js";
 import { Status } from "@fungi.computer/caps/components/status";
 import { Sigil } from "@fungi.computer/sigils";
 import type { WebsiteInboxRow } from "./website-conversations.js";
@@ -291,10 +291,7 @@ export function InboxList({
                 </DataListHeading>
               ) : row.kind === "hint" ? (
                 row.loading ? (
-                  <LoadingState
-                    className="inbox-empty px-2 py-3 text-sm text-(--stipe-fg-muted)"
-                    message="Loading conversations…"
-                  />
+                  <RowsSkeleton />
                 ) : (
                   <p className="m-0 px-2 py-3 text-xs text-(--stipe-fg-muted)">
                     Conversations you start with Agents appear here.

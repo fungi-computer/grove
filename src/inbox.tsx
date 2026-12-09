@@ -115,7 +115,7 @@ import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { PanelLeftOpen, SquarePen } from "lucide-react";
 import { ScrollArea } from "@fungi.computer/caps/components/scroll-area";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
-import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
+import { PaneLoading, RowsSkeleton } from "./pane-loading.js";
 import {
   StartingConversation,
   draftFor,
@@ -1271,6 +1271,13 @@ function ConnectedInbox({
     websitesOnly,
   ]);
 
+  // True once the automatic open and start above have run on settled data, so
+  // the empty state can only show after both have declined.
+  const [autoDecided, setAutoDecided] = useState(services.autoOpen !== true);
+  useEffect(() => {
+    if (!autoDecided && connection && !directoryLoading && !loadingSessions)
+      setAutoDecided(true);
+  }, [autoDecided, connection, directoryLoading, loadingSessions]);
   // A Team's first conversation is its setup: the Agent opens it by asking its
   // first question, as if the person had chosen "Set me up". The host's setup
   // facts can arrive after the conversation starts, so this waits for them and
@@ -1797,7 +1804,7 @@ function ConnectedInbox({
                     Connect to the host to browse Agents.
                   </p>
                 ) : directoryLoading ? (
-                  <LoadingState framed={false} message="Loading Agents…" />
+                  <RowsSkeleton />
                 ) : (
                   <InboxList
                     viewport={listViewport}
@@ -1873,11 +1880,7 @@ function ConnectedInbox({
             autoFocus={desktop || readyToType}
           />
         ) : pendingSelection !== null && openConversation === null ? (
-          <LoadingState
-            className="m-auto"
-            framed={false}
-            message="Opening conversation…"
-          />
+          <PaneLoading message="Opening conversation…" />
         ) : openConversation ? (
           <Conversation
             open={openConversation}
@@ -1902,9 +1905,7 @@ function ConnectedInbox({
         ) : reloadRequired ? (
           <p className="m-auto text-sm text-dim">Chat couldn't load.</p>
         ) : !connection || directoryLoading ? (
-          <LoadingState
-            className="m-auto"
-            framed={false}
+          <PaneLoading
             message={
               connection
                 ? canCreateAgent
@@ -1971,6 +1972,10 @@ function ConnectedInbox({
               )
             }
           />
+        ) : !autoDecided ? (
+          // The automatic open or start decides in the effects above. Until
+          // they have, the pane is still loading, never an empty state.
+          <PaneLoading message="Opening conversation…" />
         ) : (
           (startFailureNotice ?? (
             <EmptyState
