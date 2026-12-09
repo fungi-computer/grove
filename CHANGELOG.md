@@ -1,5 +1,29 @@
 # @fungi.computer/grove
 
+## 0.36.0
+
+### Minor Changes
+
+- Changes since 0.35.12:
+
+  - fix(grove): stack the edit dialog labels as plain text
+  - fix(grove): move the avatar change into the edit dialog
+  - fix(agar): bound failure notices and rate-limit App notices at the desktop
+  - feat(agar): add the notice center and protocol 5 notices
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.3.0
+  - @fungi.computer/agar@0.39.0
+  - @fungi.computer/caps@0.20.1
+  - @fungi.computer/parakeet@0.21.30
+  - @fungi.computer/session-wire@0.0.16
+  - @fungi.computer/shiitake@0.25.19
+  - @fungi.computer/shiitake-extensions@0.17.19
+
 ## 0.35.12
 
 ### Patch Changes

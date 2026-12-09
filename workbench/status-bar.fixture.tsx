@@ -8,6 +8,7 @@ import { KeycapButton } from "@fungi.computer/caps/components/keycap";
 import { CountBadge } from "@fungi.computer/caps/components/count-badge";
 import { useState } from "react";
 import { toast, Toaster } from "@fungi.computer/caps/components/toaster";
+import { legacyToastFor } from "@fungi.computer/agar/host-contract";
 
 /** The workbench host draws Grove's declared footer keys outside the App. */
 export function useWorkbenchStatusBar() {
@@ -16,9 +17,10 @@ export function useWorkbenchStatusBar() {
     let handler: AppStatusActionHandler | undefined;
     const status: Pick<
       AppRoot["ui"],
-      "reportStatus" | "onStatusAction" | "showToast"
+      "reportStatus" | "onStatusAction" | "notify"
     > = {
-      showToast: ({ message, tone = "info" }) => {
+      notify: (notice) => {
+        const { message, tone = "info" } = legacyToastFor(notice);
         toast[tone](message, { toasterId: "grove-workbench" });
         return Promise.resolve();
       },

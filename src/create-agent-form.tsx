@@ -88,7 +88,7 @@ export function CreateAgentForm({
 }) {
   const intent = useRef<AppAgentCreateInput | null>(null);
   // The avatar is a structured choice beside the form's text fields; a fresh
-  // seeded colour per form keeps two new Agents from defaulting to one look.
+  // seeded color per form keeps two new Agents from defaulting to one look.
   const [avatar, setAvatar] = useState<Avatar>(() => {
     const seed = requests.request.generate();
     return swatchedAvatar(seededAvatar(seed), seed);
@@ -226,6 +226,7 @@ export function CreateAgentForm({
       />
       {moreOpen ? (
         <AgentAvatarPicker
+          layout="columns"
           value={avatar}
           disabled={submitting}
           onChange={(next) => {

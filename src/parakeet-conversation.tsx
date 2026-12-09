@@ -186,7 +186,7 @@ function ComposeDraft({
  */
 export function hostFactsFor(
   models: SetupState | undefined,
-  ui: Pick<AppRoot["ui"], "openSetup" | "openTeamBilling" | "showToast"> | null,
+  ui: Pick<AppRoot["ui"], "openSetup" | "openTeamBilling" | "notify"> | null,
 ) {
   return {
     addCredit:

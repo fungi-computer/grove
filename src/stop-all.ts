@@ -3,6 +3,7 @@ import {
   agentStopAllSummary,
   stopAppAgentTree,
 } from "@fungi.computer/agar/agents";
+import { messageNotice } from "@fungi.computer/agar/notices";
 
 /**
  * Stop all from Grove: stop the Agent and every Agent it spawned through the
@@ -21,7 +22,9 @@ export async function stopAgentTree(
         message: `Stop all unconfirmed: ${cause instanceof Error ? cause.message : String(cause)}`,
       }) satisfies ReturnType<typeof agentStopAllSummary>,
   );
-  await app.ui.showToast(toast).catch((cause: unknown) => {
-    console.error("Stop all toast failed", cause);
-  });
+  await app.ui
+    .notify(messageNotice(toast.message, toast.tone, { reach: "desktop" }))
+    .catch((cause: unknown) => {
+      console.error("Stop all toast failed", cause);
+    });
 }

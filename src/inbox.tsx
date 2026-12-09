@@ -44,7 +44,7 @@ import {
   type AppAgent,
   type AppAgentCreateInput,
 } from "@fungi.computer/agar/agents";
-import { RenameAgentControl } from "./rename-agent-control.js";
+import { EditAgentControl } from "./edit-agent-control.js";
 import { AllowAppToolsControl } from "./allow-app-tools-control.js";
 import {
   AgentExtensionsControl,
@@ -91,7 +91,6 @@ import {
   AgentInstructionsControl,
   type InstructionsSave,
 } from "./agent-instructions-control.js";
-import { AgentAvatarControl } from "./agent-avatar-control.js";
 import type { Avatar } from "@fungi.computer/sprite/avatar";
 import {
   Suspense,
@@ -150,6 +149,7 @@ import {
   Conversation,
   type InboxServices,
 } from "./conversation.js";
+import { messageNotice } from "@fungi.computer/agar/notices";
 const WebsiteConversation = lazyGroveModule(async () => {
   const module = await import("./website-conversation.js");
   return module.WebsiteConversation;
@@ -1072,8 +1072,6 @@ function ConnectedInbox({
   // The starter Agent is named by the host; the person renames it from here.
   const soleAgent = agents.length === 1 ? agents[0] : undefined;
   const renameTarget = facetAgent ?? soleAgent;
-  // The open rename form takes the header row; the other keys wait.
-  const [renaming, setRenaming] = useState(false);
   const headerTitle = (
     <CardTitle level={2} className="m-0 min-w-0 flex-1 truncate text-sm">
       {websitesOnly && websites.canRead
@@ -1130,7 +1128,7 @@ function ConnectedInbox({
       const label = known?.name ?? "that App";
       const say = (message: string) => {
         void connection?.ui
-          .showToast({ message, tone: "error" })
+          .notify(messageNotice(message, "error", { reach: "desktop" }))
           .catch((cause: unknown) => {
             console.error("Extensions toast failed", cause);
           });
@@ -1162,7 +1160,7 @@ function ConnectedInbox({
   const notifyInstructions = useCallback(
     (message: string, tone: "error" | "warning") => {
       void connection?.ui
-        .showToast({ message, tone })
+        .notify(messageNotice(message, tone, { reach: "desktop" }))
         .catch((cause: unknown) => {
           console.error("Instructions toast failed", cause);
         });
@@ -1413,7 +1411,9 @@ function ConnectedInbox({
         return;
       if (kind === "agent" && modelsMissing) {
         void connection.ui
-          .showToast({ message: connectModelFirst, tone: "info" })
+          .notify(
+            messageNotice(connectModelFirst, "info", { reach: "desktop" }),
+          )
           .catch((cause: unknown) => {
             console.error("Grove toast failed", cause);
           });
@@ -1641,33 +1641,25 @@ function ConnectedInbox({
               {/* Each per-Agent control remounts for a new Agent; their keys
                   share this parent, so each carries its own prefix. */}
               <header
-                className="inbox-header flex h-10 flex-none items-center gap-1 border-b border-base-300 pl-3 pr-1"
+                className="inbox-header flex h-8 flex-none items-center gap-1 border-b border-base-300 pl-[9px] pr-1"
                 ref={headerRef}
               >
-                {facetAgent ? (
-                  <AgentAvatarControl
-                    key={`avatar:${facetAgent.agentId}`}
-                    agentId={facetAgent.agentId}
-                    name={agentLabel(facetAgent)}
-                    avatar={facetAgent.avatar}
+                {renameTarget && (canRenameAgent || canSetAgentAvatar) ? (
+                  <EditAgentControl
+                    key={`edit:${renameTarget.agentId}`}
+                    agentId={renameTarget.agentId}
+                    name={renameTarget.name}
+                    avatar={renameTarget.avatar}
+                    {...(canRenameAgent ? { rename: renameAgent } : {})}
                     {...(canSetAgentAvatar
                       ? { setAvatar: setAgentAvatar }
                       : {})}
-                  />
-                ) : null}
-                {renameTarget && canRenameAgent ? (
-                  <RenameAgentControl
-                    key={`rename:${renameTarget.agentId}`}
-                    agentId={renameTarget.agentId}
-                    name={renameTarget.name}
-                    rename={renameAgent}
                     title={headerTitle}
-                    onEditingChange={setRenaming}
                   />
                 ) : (
                   headerTitle
                 )}
-                {!renaming && facetAgent && instructions.canUse ? (
+                {facetAgent && instructions.canUse ? (
                   <AgentInstructionsControl
                     key={`instructions:${facetAgent.agentId}`}
                     agentId={facetAgent.agentId}
@@ -1679,7 +1671,7 @@ function ConnectedInbox({
                     notify={notifyInstructions}
                   />
                 ) : null}
-                {!renaming && facetAgent && extensions.canUse ? (
+                {facetAgent && extensions.canUse ? (
                   <AgentExtensionsControl
                     key={`extensions:${facetAgent.agentId}`}
                     agentId={facetAgent.agentId}
@@ -1689,7 +1681,7 @@ function ConnectedInbox({
                     change={changeExtension}
                   />
                 ) : null}
-                {!renaming && connection && (canStart || canCreateAgent) ? (
+                {connection && (canStart || canCreateAgent) ? (
                   <IconButton
                     aria-label="New conversation"
                     aria-haspopup="dialog"

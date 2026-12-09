@@ -1,17 +1,23 @@
-import { failureMessage } from "@fungi.computer/agar/errors";
+import { failureNotice } from "@fungi.computer/agar/notices";
 import type { AppRoot } from "@fungi.computer/agar";
 
 /** Billing intent leaves the App through its host, which owns the current Team. */
 export function openBilling(
-  ui: Pick<AppRoot["ui"], "openTeamBilling" | "showToast">,
+  ui: Pick<AppRoot["ui"], "openTeamBilling" | "notify">,
 ): void {
-  void ui.openTeamBilling().catch((cause: unknown) => {
-    console.error("Chat Billing navigation failed", cause);
-    return ui.showToast({
-      message: failureMessage("Billing could not be opened", cause),
-      tone: "error",
+  void ui
+    .openTeamBilling()
+    .catch((cause: unknown) => {
+      console.error("Chat Billing navigation failed", cause);
+      return ui.notify(
+        failureNotice("Billing could not be opened", cause, {
+          reach: "desktop",
+        }),
+      );
+    })
+    .catch((cause: unknown) => {
+      console.error("Chat Billing notice failed", cause);
     });
-  });
 }
 
 /** A Billing link in the chat opens the host's billing, not a browser tab. */

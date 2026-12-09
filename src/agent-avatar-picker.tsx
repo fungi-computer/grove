@@ -15,7 +15,7 @@ import {
 import { avatarCatalog } from "@fungi.computer/sprite-zdog/catalog";
 
 const names = { mushroom: "Shiitake", cat: "Cat", burger: "Burger" };
-/** Identity colour pairs: the primary slot, then its accent. */
+/** Identity color pairs: the primary slot, then its accent. */
 const swatches = [
   ["Rose", "#f98284", "#ffe6c6"],
   ["Peach", "#f6a55c", "#ffe9c9"],
@@ -29,8 +29,8 @@ const swatches = [
 type Swatch = (typeof swatches)[number];
 
 /**
- * Move an avatar to `character`, carrying its identity colours slot for slot
- * so a seeded or chosen colour survives the switch.
+ * Move an avatar to `character`, carrying its identity colors slot for slot
+ * so a seeded or chosen color survives the switch.
  */
 function asCharacter(avatar: Avatar, character: AvatarCharacter): Avatar {
   if (character === avatar.character) return avatar;
@@ -63,7 +63,7 @@ function withSwatch(avatar: Avatar, [, primary, accent]: Swatch): Avatar {
 
 /**
  * A new Agent's first look: the seeded avatar painted with one of the
- * picker's colours, chosen by the seed so two new Agents rarely match.
+ * picker's colors, chosen by the seed so two new Agents rarely match.
  */
 export function swatchedAvatar(avatar: Avatar, seed: string): Avatar {
   let sum = 0;
@@ -73,16 +73,22 @@ export function swatchedAvatar(avatar: Avatar, seed: string): Avatar {
 }
 
 /**
- * The Agent avatar rows of a form: one character key and one colour key,
+ * The Agent avatar rows of a form: one character key and one color key,
  * labelled like every other field. The caller owns saving.
  */
 export function AgentAvatarPicker({
   value,
   disabled = false,
+  layout,
   onChange,
 }: {
   value: Avatar;
   disabled?: boolean;
+  /**
+   * "columns" matches a form whose labels sit beside plain, icon-led fields;
+   * by default each label stacks above its control with no icon, like "Name".
+   */
+  layout?: "columns";
   onChange: (next: Avatar) => void;
 }) {
   const slots = avatarCatalog[value.character].identitySlots;
@@ -97,8 +103,7 @@ export function AgentAvatarPicker({
     <>
       <FieldSet
         legend="Avatar"
-        icon={<Sigil name="agent" />}
-        layout="columns"
+        {...(layout ? { icon: <Sigil name="agent" />, layout } : {})}
         disabled={disabled}
       >
         <RadioGroup
@@ -135,13 +140,12 @@ export function AgentAvatarPicker({
         </RadioGroup>
       </FieldSet>
       <FieldSet
-        legend="Colour"
-        icon={<Sigil name="prints" />}
-        layout="columns"
+        legend="Color"
+        {...(layout ? { icon: <Sigil name="prints" />, layout } : {})}
         disabled={disabled}
       >
         <RadioGroup
-          aria-label="Colour"
+          aria-label="Color"
           className="caps-field-icon-choices"
           disabled={disabled}
           orientation="horizontal"
@@ -151,8 +155,8 @@ export function AgentAvatarPicker({
             if (swatch) onChange(withSwatch(value, swatch));
           }}
         >
-          {swatches.map(([name, colour]) => (
-            <SwatchRadio key={name} value={name} label={name} color={colour} />
+          {swatches.map(([name, color]) => (
+            <SwatchRadio key={name} value={name} label={name} color={color} />
           ))}
         </RadioGroup>
       </FieldSet>
