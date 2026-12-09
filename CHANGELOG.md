@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.35.9
+
+### Patch Changes
+
+- Changes since 0.35.8:
+
+  - fix(grove): paint the first frame in the visitor's colour scheme
+
 ## 0.35.8
 
 ### Patch Changes
