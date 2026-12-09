@@ -315,6 +315,17 @@ export function listedInboxRows(view: InboxView): readonly InboxRow[] {
   );
 }
 
+/** The listed conversation with the latest activity, or null when none is listed. */
+export function mostRecentRow(view: InboxView): InboxRow | null {
+  return listedInboxRows(view).reduce<InboxRow | null>(
+    (latest, row) =>
+      latest === null || row.lastActivityAt > latest.lastActivityAt
+        ? row
+        : latest,
+    null,
+  );
+}
+
 export function sessionKey(agentId: string, sessionId: string): string {
   return `${agentId}\u0000${sessionId}`;
 }

@@ -31,7 +31,7 @@ import {
   converses,
   defaultAgent,
   listedInboxRows,
-  type InboxRow,
+  mostRecentRow,
   type InboxOpenSessionState,
 } from "./inbox-model.js";
 import {
@@ -738,7 +738,9 @@ function ConnectedInbox({
   );
 
   useEffect(() => {
+    // An empty compose is Quick chat's "take me to a composer", handled below.
     if (!connection || openRequest?.kind !== "compose") return;
+    if (openRequest.text === "") return;
     if (handledOpenRequestId.current === openRequest.requestId) return;
     if (!openConversation && directoryLoading) return;
     handledOpenRequestId.current = openRequest.requestId;
@@ -1181,13 +1183,10 @@ function ConnectedInbox({
   // a person who deleted or left that conversation is not pulled back in.
   const resumedRecent = useRef(false);
   const [readyToType, setReadyToType] = useState(false);
-  const recent = listedInboxRows(view).reduce<InboxRow | null>(
-    (latest, row) =>
-      latest === null || row.lastActivityAt > latest.lastActivityAt
-        ? row
-        : latest,
-    null,
-  );
+  const recent = mostRecentRow(view);
+  const recentOverall = mostRecentRow(allView);
+  // Bumped by each Quick chat request: the composer in view takes the caret.
+  const [focusRequest, setFocusRequest] = useState<string | undefined>();
   useEffect(() => {
     if (
       services.autoOpen !== true ||
@@ -1267,6 +1266,56 @@ function ConnectedInbox({
     startConversation,
     startingAgentId,
     websitesOnly,
+  ]);
+
+  // Quick chat asks for a composer at any width: an empty compose request.
+  // The conversation already open and selected keeps the caret (a person
+  // typing in it is not switched away); otherwise the most recent conversation
+  // opens, or a new one starts when there is none. It waits for the directory
+  // and sessions, so a request made while Grove loads is not dropped, and a
+  // request made while an open or start is already under way (a second press)
+  // only asks for focus: it never starts a second conversation.
+  useEffect(() => {
+    if (!connection || openRequest?.kind !== "compose") return;
+    if (openRequest.text !== "") return;
+    if (handledOpenRequestId.current === openRequest.requestId) return;
+    const { requestId } = openRequest;
+    const underway =
+      pendingSelection !== null ||
+      starting ||
+      startingRef.current ||
+      startingAgentId !== null;
+    if (underway || openConversation) {
+      handledOpenRequestId.current = requestId;
+      setReadyToType(true);
+      setFocusRequest(requestId);
+      return;
+    }
+    if (directoryLoading || loadingSessions) return;
+    handledOpenRequestId.current = requestId;
+    setReadyToType(true);
+    setFocusRequest(requestId);
+    if (recentOverall !== null) {
+      resumedRecent.current = true;
+      selectSession(recentOverall.agentId, recentOverall.sessionId);
+    } else if (startAgent !== undefined && canWriteAgent) {
+      autoStarted.current = true;
+      void startConversation(startAgent.agentId, "auto");
+    } else setCreation("agent");
+  }, [
+    canWriteAgent,
+    connection,
+    directoryLoading,
+    loadingSessions,
+    openConversation,
+    openRequest,
+    pendingSelection,
+    recentOverall,
+    selectSession,
+    startAgent,
+    startConversation,
+    starting,
+    startingAgentId,
   ]);
 
   // True once the automatic open and start above have run on settled data, so
@@ -1891,6 +1940,7 @@ function ConnectedInbox({
             onOpen={openBeside}
             models={appContext?.setup?.models}
             autoFocus={(desktop || readyToType) && creation === null}
+            focusRequest={focusRequest}
             opening={locked}
             agentName={openAgent?.name}
           />

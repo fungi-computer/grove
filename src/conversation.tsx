@@ -114,6 +114,7 @@ export function Conversation({
   onOpen,
   models,
   autoFocus,
+  focusRequest,
   empty,
   opening = false,
   label = "Conversation",
@@ -132,6 +133,8 @@ export function Conversation({
   opening?: boolean | undefined;
   /** Focus the composer on open (the main pane, not a beside conversation). */
   autoFocus?: boolean | undefined;
+  /** A new value moves the caret into the composer again, even when open. */
+  focusRequest?: string | undefined;
   /** What an empty conversation shows; absent, Parakeet's quiet prompt. */
   empty?: React.ReactNode;
   commands: ParakeetCommandRuntime;
@@ -200,6 +203,7 @@ export function Conversation({
             onOpen={onOpen}
             models={models}
             autoFocus={autoFocus}
+            focusRequest={focusRequest}
             empty={empty}
             loading={loading}
             agentName={agentName}

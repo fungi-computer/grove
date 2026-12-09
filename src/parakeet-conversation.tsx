@@ -222,6 +222,7 @@ export function ParakeetConversation({
   onOpen,
   models,
   autoFocus,
+  focusRequest,
   empty,
   agentName,
   loading,
@@ -248,6 +249,8 @@ export function ParakeetConversation({
   models?: SetupState | undefined;
   /** Focus the composer on open, so the person can just type. */
   autoFocus?: boolean | undefined;
+  /** A new value moves the caret into the composer again, even when open. */
+  focusRequest?: string | undefined;
   /** What an empty conversation shows; absent, Parakeet's quiet prompt. */
   empty?: ReactNode | undefined;
   /** The Agent's live name, so the composer says "Message <name>…". */
@@ -323,6 +326,7 @@ export function ParakeetConversation({
             onOpen={onOpen}
             hostFacts={hostFacts}
             autoFocus={autoFocus}
+            focusRequest={focusRequest}
             empty={empty}
             placeholder={
               agentName === undefined || agentName === ""

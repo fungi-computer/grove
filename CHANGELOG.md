@@ -1,5 +1,16 @@
 # @fungi.computer/grove
 
+## 0.36.1
+
+### Patch Changes
+
+- Changes since 0.36.0:
+
+  - fix(grove): open a composer when Quick chat asks, at any width
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.21.31
+
 ## 0.36.0
 
 ### Minor Changes
