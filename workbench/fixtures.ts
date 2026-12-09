@@ -72,6 +72,7 @@ import * as Schema from "effect/Schema";
 import type { InboxServices } from "../src/conversation.js";
 import { createFixtureMemberInbox } from "./member-inbox-fixture.js";
 import { replayLiveToolOutput } from "./live-tool-output-replay.js";
+import { createNoticeCenter } from "@fungi.computer/agar/notices";
 
 /** The footer view of one conversation that sent work to two Agents and created a third. */
 /** The user id a pre-fix Hub stamped as the author name of a member prompt. */
@@ -318,7 +319,7 @@ type PreviewFork = Readonly<{
 
 /** Real Parakeet consumes this read-only Session; no replacement timeline. */
 /**
- * The starter Agent's own look: not the default Shiitake's colours, so a
+ * The starter Agent's own look: not the default Shiitake's colors, so a
  * proof can tell the Agent's chosen avatar from a seeded one.
  */
 const starterAgentAvatar = {
@@ -1621,6 +1622,7 @@ export function createGroveFixture(
     });
   }
   const connection: AppRoot = {
+    notices: createNoticeCenter(),
     capabilities,
     commands: {
       register: () =>
@@ -1657,7 +1659,9 @@ export function createGroveFixture(
       },
       openDesktopSettings: () => Promise.resolve(),
       reportAgentSessionSelection: () => Promise.resolve(),
-      showToast: () => Promise.resolve(),
+      notify: () => Promise.resolve(),
+      clearNotice: () => Promise.resolve(),
+      onNoticeAction: () => () => undefined,
     },
     window: {
       navigation: inertHostNavigation,
