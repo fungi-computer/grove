@@ -1,5 +1,29 @@
 # @fungi.computer/grove
 
+## 0.35.6
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.18.3
+  - @fungi.computer/maosaico@0.3.1
+  - @fungi.computer/parakeet@0.21.25
+  - @fungi.computer/sigils@0.3.3
+  - @fungi.computer/sprite-zdog@0.3.4
+  - @fungi.computer/sprite@0.2.4
+  - @fungi.computer/stipe@0.1.2
+  - @fungi.computer/agar@0.38.3
+  - @fungi.computer/agar-browser@0.2.3
+  - @fungi.computer/session-wire@0.0.13
+  - @fungi.computer/shiitake@0.25.16
+  - @fungi.computer/shiitake-extensions@0.17.16
+
 ## 0.35.5
 
 ### Patch Changes
