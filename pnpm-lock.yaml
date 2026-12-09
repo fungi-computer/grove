@@ -1996,8 +1996,8 @@ packages:
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
 
-  baseline-browser-mapping@2.11.42:
-    resolution: {integrity: sha512-zZavzWoNo65+3gcv5AQetEgQ86Rbsge3QPe3wjQFjl1D4/mYzqreOR6DkE0SMMBqYr95w0mLi+69+V0SSeOStQ==}
+  baseline-browser-mapping@2.11.43:
+    resolution: {integrity: sha512-eIcauK+vxL4+QPckplIkzxBlJtVec3UlcoOQJIDr43rq+SmUTdfw/qzGx7MqjBYoE5VbwyZU4QYP7qlm9wI+9w==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -3829,14 +3829,14 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  seroval-plugins@1.8.1:
-    resolution: {integrity: sha512-4sKSORDRE0pGQdOzaJidLHCHfAR1vQy4LgUe88Q3osb5pF/vbrrTnkSh6cJtjsoAFB6du+OeGzuiFiAz0hgGjg==}
+  seroval-plugins@1.9.0:
+    resolution: {integrity: sha512-ddtf+2TXibqr8vjqbRCgszdiXrP8Zj1J6Xp+oyJHSIAv2ug66FCjBlJfjYYZEs3UUn9J4QuKxlGMpaFS9+YsEg==}
     engines: {node: '>=20'}
     peerDependencies:
       seroval: ^1.8.0
 
-  seroval@1.8.6:
-    resolution: {integrity: sha512-3Eo3cKHwpFN79pdFGzs3mCTJqfxfFRsqEQfv0iSywXP1++re8LCJqMdlmg5NYLQudyRhQwnPCx8guSRCQUci7g==}
+  seroval@1.9.0:
+    resolution: {integrity: sha512-i/AC8EzI3LzDwAsFSZagNXviWzaOu3WXm9s740209cC1QMURLgfu0FCDhzgY2M6IExuMgjBJJDvd9IxLL5BSiA==}
     engines: {node: '>=20'}
 
   set-cookie-parser@3.2.3:
@@ -6309,8 +6309,8 @@ snapshots:
     dependencies:
       '@tanstack/history': 1.162.1
       cookie-es: 3.1.1
-      seroval: 1.8.6
-      seroval-plugins: 1.8.1(seroval@1.8.6)
+      seroval: 1.9.0
+      seroval-plugins: 1.9.0(seroval@1.9.0)
 
   '@tanstack/store@0.11.3': {}
 
@@ -6572,7 +6572,7 @@ snapshots:
 
   base64-js@1.5.1: {}
 
-  baseline-browser-mapping@2.11.42: {}
+  baseline-browser-mapping@2.11.43: {}
 
   bcp-47-match@2.0.3: {}
 
@@ -6607,7 +6607,7 @@ snapshots:
 
   browserslist@4.29.6:
     dependencies:
-      baseline-browser-mapping: 2.11.42
+      baseline-browser-mapping: 2.11.43
       caniuse-lite: 1.0.30001832
       electron-to-chromium: 1.5.502
       node-releases: 2.0.67
@@ -8758,11 +8758,11 @@ snapshots:
 
   semver@7.8.5: {}
 
-  seroval-plugins@1.8.1(seroval@1.8.6):
+  seroval-plugins@1.9.0(seroval@1.9.0):
     dependencies:
-      seroval: 1.8.6
+      seroval: 1.9.0
 
-  seroval@1.8.6: {}
+  seroval@1.9.0: {}
 
   set-cookie-parser@3.2.3: {}
 

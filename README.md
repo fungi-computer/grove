@@ -1,22 +1,54 @@
-# Grove (`@fungi.computer/grove`)
+# Grove
 
-Grove is where you talk to your agents: an inbox of conversations, and agents
-that answer by calling your other Apps.
+**Talk to AI agents the way you talk to a team.** Grove is a conversation inbox
+for your agents: ask for something, keep working, and come back to an answer
+that an agent built by calling your other Apps.
 
-![Grove's current inbox running in the light-theme workbench](docs/media/readme-inbox-1280.png)
+![Grove with the Gardener agent: its conversation list on the left and a finished answer on the right, a planting plan for two raised beds with a follow-up about late-summer flowers](docs/media/conversation.png)
+
+## Why you'd want it
+
+- **One inbox for every agent.** Conversations are grouped by what needs you,
+  what is working and what has finished, so nothing waits unseen.
+- **Answers you can check.** Every tool call shows its script, timing and result
+  inline, so you see how the agent got there.
+- **Keep talking while it works.** Queue a follow-up, cancel a turn, retry a
+  failed one, or fork a conversation from any message.
+- **Agents that use your Apps.** On Oyster every App you install becomes a tool
+  your agents can call, such as Bonsai's repository list or Prints' image maker.
+- **Yours to change.** Fork Grove, edit it and install your version beside the
+  original.
 
 ## Quick start
 
-In a Fungi monorepo checkout with dependencies installed, run from the root:
+Grove runs on [Oyster](https://github.com/fungi-computer/oyster), the open App
+host that runs on your own Cloudflare account. On a deployed Oyster (see the
+[Oyster quick start](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
+
+```sh
+export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
+export OYSTER_OWNER_KEY=<your owner key>
+npx oyster install-apps
+```
+
+Sign in at `$OYSTER_URL/login` with the owner key and open Grove from the
+Tourtois desktop. To look around first, run Grove's real inbox with sample
+conversations from a Fungi monorepo checkout with dependencies installed:
 
 ```sh
 pnpm workbench:prepare
 pnpm exec ladle serve --port 61983
 ```
 
-Open <http://localhost:61983/?story=grove--inbox&mode=preview&theme=light>. This
-runs Grove's real inbox with local fixture conversations, not a live agent. To
-use your own agents, [install Grove on Oyster](#get-it).
+Then open <http://localhost:61983/?story=grove--inbox&mode=preview&theme=light>.
+This is sample data, not a live agent.
+
+<details>
+<summary>See Grove at phone width</summary>
+
+<img alt="Grove on a phone in the light theme: the Gardener's planting plan reply above the message box" src="docs/media/readme-inbox-390.png" width="300">
+
+</details>
 
 ## Common tasks
 
@@ -51,17 +83,20 @@ Bonsai. Install it at a new id to keep the original alongside your version.
 Ladle grove--inbox, light theme, 1280x720 and 390x844. Real Grove UI with
 local fixture conversations, captured with Playwright. No first-run screen. -->
 
+## Where next
+
+Open it from the Tourtois launcher next to your other Apps. The reference below
+has the details.
+
 ## Reference
 
 ### Grove on Oyster
 
-![Grove: the conversation list beside a finished conversation in which the agent ran three scripts against Bonsai and listed the repositories with open changes](docs/media/conversation.png)
-
 Grove is one of the starter Apps of
 [Oyster](https://github.com/fungi-computer/oyster), the open App host that runs
 on your own Cloudflare account. On Oyster, agents run on Workers AI, and every
-App you install becomes a tool they can call as code, as in the picture above,
-where the agent calls Bonsai's `repos.list`.
+App you install becomes a tool they can call as code, for example Bonsai's
+`repos.list`.
 
 ## What you can do
 
@@ -74,8 +109,6 @@ where the agent calls Bonsai's `repos.list`.
 - Watch each tool call inline, with its script, timing and result.
 - Collapse the agent rail and the inbox, or drag the inbox wider. In a phone or
   a narrow window, **Agents and conversations** opens both as one sheet.
-
-<img alt="Grove in the light theme: the agent rail and the conversation list beside an empty conversation pane" src="docs/media/inbox-light.png">
 
 ## Get it
 

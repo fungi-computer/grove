@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.35.7
+
+### Patch Changes
+
+- Changes since 0.35.6:
+
+  - fix(grove): add a where next pointer to the README
+
 ## 0.35.6
 
 ### Patch Changes
