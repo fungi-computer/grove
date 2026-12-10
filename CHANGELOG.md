@@ -1,5 +1,29 @@
 # @fungi.computer/grove
 
+## 0.36.4
+
+### Patch Changes
+
+- Changes since 0.36.3:
+
+  - fix(grove): keep the Team shell in budget and wait for retries by state
+  - fix(grove): satisfy the dead-code, docs and suppression checks
+  - fix(grove): show why a conversation or list is not loading
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.3.3
+  - @fungi.computer/agar@0.40.2
+  - @fungi.computer/caps@0.20.3
+  - @fungi.computer/parakeet@0.21.34
+  - @fungi.computer/shiitake@0.25.22
+  - @fungi.computer/session-wire@0.0.19
+  - @fungi.computer/knapsack@0.4.54
+  - @fungi.computer/shiitake-extensions@0.17.22
+
 ## 0.36.3
 
 ### Patch Changes

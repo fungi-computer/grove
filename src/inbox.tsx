@@ -1546,6 +1546,30 @@ function ConnectedInbox({
       });
   }, [starterRefused, connection]);
 
+  // The failed conversation read says why, once: in the list where the list is
+  // on screen, else in the pane (a phone's list is a closed sheet, and the
+  // desktop list can be hidden), so it never shows twice or not at all.
+  const inboxFailureAlert = inboxFailed ? (
+    <Alert
+      className="inbox-error"
+      tone="error"
+      title="Conversations are unavailable."
+      description={inbox.error?.message}
+      action={
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            inbox.refresh();
+          }}
+        >
+          Retry conversations
+        </Button>
+      }
+    />
+  ) : null;
+  const inboxFailureInPane = !listVisible && !navOpen;
+
   const failedStart = startMutation.isError ? startMutation.variables : null;
   const startingAgent = startAgent ?? openAgent;
   const startFailureNotice =
@@ -1816,24 +1840,7 @@ function ConnectedInbox({
                   }
                 />
               ) : null}
-              {inboxFailed ? (
-                <Alert
-                  className="inbox-error"
-                  tone="error"
-                  title="Conversations are unavailable."
-                  action={
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        inbox.refresh();
-                      }}
-                    >
-                      Retry conversations
-                    </Button>
-                  }
-                />
-              ) : null}
+              {inboxFailureInPane ? null : inboxFailureAlert}
               <ScrollArea
                 key={agentFilterId}
                 ref={listViewport}
@@ -2019,7 +2026,12 @@ function ConnectedInbox({
           // they have, the pane is still loading, never an empty state.
           <PaneLoading message="Opening conversation…" />
         ) : (
-          (startFailureNotice ?? (
+          (startFailureNotice ??
+          (inboxFailureInPane && inboxFailureAlert ? (
+            <div className="inbox-empty m-auto w-full max-w-[28rem] p-3">
+              {inboxFailureAlert}
+            </div>
+          ) : null) ?? (
             <EmptyState
               className="inbox-empty m-auto max-w-[28rem]"
               variant="panel"
