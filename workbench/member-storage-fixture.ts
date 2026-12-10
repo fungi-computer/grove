@@ -90,6 +90,7 @@ export function createFixtureMemberStorage(
           };
         },
         close,
+        onFailure: () => () => undefined,
         [Symbol.dispose]: close,
       });
     },

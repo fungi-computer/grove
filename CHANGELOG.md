@@ -1,5 +1,22 @@
 # @fungi.computer/grove
 
+## 0.36.6
+
+### Patch Changes
+
+- Changes since 0.36.5:
+
+  - fix(agar): deliver a watch failure to its owner instead of printing it
+  - fix(grove): save the rail layout over the revision the host kept
+
+- Updated dependencies
+  - @fungi.computer/agar@0.40.3
+  - @fungi.computer/agar-browser@0.3.4
+  - @fungi.computer/parakeet@0.21.35
+  - @fungi.computer/session-wire@0.0.20
+  - @fungi.computer/shiitake@0.25.23
+  - @fungi.computer/shiitake-extensions@0.17.23
+
 ## 0.36.5
 
 ### Patch Changes

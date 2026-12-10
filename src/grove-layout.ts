@@ -108,7 +108,13 @@ export function useGroveLayout(
 ] {
   const [layout, setLayout] = useState(defaultGroveLayout);
   const [ready, setReady] = useState(storage === undefined);
+  // The revision last seen, the storage it was read through, and the layout
+  // saved layout last acknowledged. Writes go one at a time so each is based on the
+  // revision the one before it produced.
   const revision = useRef<number | null>(null);
+  const revisionFrom = useRef<LayoutStorage | undefined>(undefined);
+  const acknowledged = useRef<GroveLayout | undefined>(undefined);
+  const writes = useRef<Promise<void>>(Promise.resolve());
   const loaded = useRef(false);
   const touched = useRef(false);
   useEffect(() => {
@@ -118,6 +124,8 @@ export function useGroveLayout(
       (saved) => {
         if (cancelled) return;
         revision.current = saved.revision;
+        revisionFrom.current = storage;
+        acknowledged.current ??= saved.layout;
         loaded.current = true;
         // A change made before the read returned is newer than the saved one.
         if (!touched.current) setLayout(saved.layout);
@@ -135,14 +143,27 @@ export function useGroveLayout(
   }, [storage]);
   useEffect(() => {
     if (storage === undefined || !touched.current || !loaded.current) return;
-    void writeGroveLayout(storage, layout, revision.current).then(
-      (next) => {
-        revision.current = next;
-      },
-      (cause: unknown) => {
+    // A host that replaced the storage after a write was sent may have kept
+    // that write while its answer was lost, so the revision is read again
+    // through the new storage before the layout is saved over it.
+    writes.current = writes.current.then(async () => {
+      if (acknowledged.current === layout) return;
+      try {
+        if (revisionFrom.current !== storage) {
+          const current = await readGroveLayout(storage);
+          revision.current = current.revision;
+          revisionFrom.current = storage;
+        }
+        revision.current = await writeGroveLayout(
+          storage,
+          layout,
+          revision.current,
+        );
+        acknowledged.current = layout;
+      } catch (cause: unknown) {
         console.warn("Grove could not save its rail layout", cause);
-      },
-    );
+      }
+    });
   }, [storage, layout]);
   const update = useCallback((change: (layout: GroveLayout) => GroveLayout) => {
     touched.current = true;

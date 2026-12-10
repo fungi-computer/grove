@@ -92,10 +92,19 @@ export class DraftMirror {
       return undefined;
     }
     this.watch = watch;
-    this.unwatch = watch.subscribe((snapshot) => {
+    const unsubscribe = watch.subscribe((snapshot) => {
       this.observed = snapshot;
       this.checkForeign();
     });
+    // A watch that failed on its own is this mirror's failure, reported once
+    // with its cause; a watch this mirror closed never reaches it.
+    const unfail = watch.onFailure((cause) => {
+      if (this.watch === watch) this.setError(cause);
+    });
+    this.unwatch = () => {
+      unsubscribe();
+      unfail();
+    };
     return watch.get();
   }
 
