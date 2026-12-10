@@ -405,12 +405,18 @@ function ConnectedInbox({
   const selectedSessionId = openConversation?.sessionId ?? null;
   const [creation, setCreation] = useState<"agent" | "session" | null>(null);
   const dialogReturnFocus = useRef<HTMLElement | null>(null);
+  // The host replaces the connection's capability grants in place and disposes
+  // the old handles, so the storage stub is taken again whenever they change.
+  const capabilityVersion = useSyncExternalStore(
+    (notify) => connection?.capabilities.subscribe(notify) ?? (() => undefined),
+    () => connection?.capabilities.version ?? 0,
+  );
   const memberStorage = useMemo(
     () =>
-      connection?.capabilities.has(appStorage)
+      capabilityVersion >= 0 && connection?.capabilities.has(appStorage)
         ? connection.capabilities.require(appStorage)
         : undefined,
-    [connection],
+    [connection, capabilityVersion],
   );
   const [layout, setLayout, layoutReady] = useGroveLayout(memberStorage);
   const { agentRailOpen, listRailOpen, listWidth } = layout;
@@ -1382,21 +1388,24 @@ function ConnectedInbox({
   // facts arrived late): the same request ID is sent again, and the Agent
   // admits it once. With no claim, or a claim for another conversation,
   // nothing is sent.
-  const resentFor = useRef<string | null>(null);
+  const resentFor = useRef<{ storage: unknown; sessionId: string } | null>(
+    null,
+  );
   useEffect(() => {
     if (
       setupTarget !== null ||
       !setupReady ||
       memberStorage === undefined ||
       !openConversation ||
-      resentFor.current === openConversation.sessionId
+      (resentFor.current?.sessionId === openConversation.sessionId &&
+        resentFor.current.storage === memberStorage)
     )
       return;
     const target = {
       agentId: openConversation.agentId,
       sessionId: openConversation.sessionId,
     };
-    resentFor.current = target.sessionId;
+    resentFor.current = { storage: memberStorage, sessionId: target.sessionId };
     setupPromptToResend(memberStorage, target.sessionId).then(
       (requestId) => {
         if (requestId === null) return;
@@ -1408,10 +1417,23 @@ function ConnectedInbox({
         });
       },
       (cause: unknown) => {
+        // A read cut off by newer storage is read again with that storage.
+        if (connection?.capabilities.version !== capabilityVersion) return;
         console.error("Grove could not read the setup prompt", cause);
+        reportOpeningFailure(
+          failureMessage("The setup could not be resumed", cause),
+        );
       },
     );
-  }, [memberStorage, openConversation, setupReady, setupTarget]);
+  }, [
+    capabilityVersion,
+    connection,
+    memberStorage,
+    openConversation,
+    reportOpeningFailure,
+    setupReady,
+    setupTarget,
+  ]);
 
   const renameAgent = useCallback(
     async (agentId: string, name: string): Promise<boolean> => {

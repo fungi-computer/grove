@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.36.5
+
+### Patch Changes
+
+- Changes since 0.36.4:
+
+  - fix(grove): read the setup prompt from the storage the host currently grants
+
 ## 0.36.4
 
 ### Patch Changes
