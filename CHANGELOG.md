@@ -1,5 +1,15 @@
 # @fungi.computer/grove
 
+## 0.36.12
+
+### Patch Changes
+
+- @fungi.computer/knapsack@0.4.56
+  - @fungi.computer/session-wire@0.0.23
+  - @fungi.computer/shiitake@0.25.26
+  - @fungi.computer/shiitake-extensions@0.17.26
+  - @fungi.computer/parakeet@0.21.40
+
 ## 0.36.11
 
 ### Patch Changes
