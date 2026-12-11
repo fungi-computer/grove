@@ -1850,8 +1850,10 @@ export function createGroveFixture(
     });
   capabilities.provide(agentList, {
     list: async () => {
-      if (scenario === "loading")
-        await new Promise((resolve) => setTimeout(resolve, 2500));
+      // The Loading story holds the read open so a proof can look at the loading
+      // state as long as it needs; a timed delay raced a loaded browser's first
+      // paint. Grove's own read deadline ends the wait.
+      if (scenario === "loading") await new Promise<never>(() => undefined);
       if (scenario === "unavailable" && !directoryFailed) {
         directoryFailed = true;
         throw new Error("Agent directory unavailable");
