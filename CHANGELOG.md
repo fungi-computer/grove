@@ -1,5 +1,17 @@
 # @fungi.computer/grove
 
+## 0.36.7
+
+### Patch Changes
+
+- Changes since 0.36.6:
+
+  - fix(tourtois): top bar wears your avatar; new Agents derive from it
+  - fix(parakeet): one-line empty composer in every App
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.21.36
+
 ## 0.36.6
 
 ### Patch Changes

@@ -87,12 +87,16 @@ export function CreateAgentForm({
   onCancel: () => void;
 }) {
   const intent = useRef<AppAgentCreateInput | null>(null);
-  // The avatar is a structured choice beside the form's text fields; a fresh
-  // seeded color per form keeps two new Agents from defaulting to one look.
-  const [avatar, setAvatar] = useState<Avatar>(() => {
+  // The avatar is a structured choice beside the form's text fields. Until the
+  // person picks one the form sends none, and the host gives the Agent the look
+  // derived from their own avatar preference; the picker opens on a seeded
+  // starting point for choosing a different one.
+  const [starting] = useState<Avatar>(() => {
     const seed = requests.request.generate();
     return swatchedAvatar(seededAvatar(seed), seed);
   });
+  const [chosen, setChosen] = useState<Avatar | null>(null);
+  const avatar = chosen ?? starting;
   const schema = useMemo(
     () =>
       Schema.Struct({
@@ -142,14 +146,12 @@ export function CreateAgentForm({
           ? undefined
           : choiceValue(request.computer)) !==
           (computer === undefined ? undefined : choiceValue(computer)) ||
-        request.avatar !== avatar
+        request.avatar !== (chosen ?? undefined)
       ) {
-        const identity = {
-          name,
-          requestId: requests.request.generate(),
-          avatar,
-        };
-        request = computer === undefined ? identity : { ...identity, computer };
+        const identity = { name, requestId: requests.request.generate() };
+        const looked =
+          chosen === null ? identity : { ...identity, avatar: chosen };
+        request = computer === undefined ? looked : { ...looked, computer };
       }
       intent.current = request;
       if (await create(request)) {
@@ -230,7 +232,7 @@ export function CreateAgentForm({
           value={avatar}
           disabled={submitting}
           onChange={(next) => {
-            setAvatar(next);
+            setChosen(next);
             intent.current = null;
           }}
         />

@@ -45,8 +45,8 @@ importers:
         specifier: 0.3.1
         version: 0.3.1(@babel/core@7.29.17)(@babel/template@7.29.17)(@types/react@18.3.3)(react@18.3.1)
       '@fungi.computer/parakeet':
-        specifier: 0.21.35
-        version: 0.21.35(@aws-sdk/credential-provider-node@3.972.102)(@babel/core@7.29.17)(@babel/template@7.29.17)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/react@18.3.3)(debug@4.4.3)(hono@4.13.5)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(undici@8.11.2)(ws@8.23.2)
+        specifier: 0.21.36
+        version: 0.21.36(@aws-sdk/credential-provider-node@3.972.102)(@babel/core@7.29.17)(@babel/template@7.29.17)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/react@18.3.3)(debug@4.4.3)(hono@4.13.5)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(undici@8.11.2)(ws@8.23.2)
       '@fungi.computer/session-wire':
         specifier: 0.0.20
         version: 0.0.20(@aws-sdk/credential-provider-node@3.972.102)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(undici@8.11.2)(ws@8.23.2)(zod@4.4.3)
@@ -758,8 +758,8 @@ packages:
   '@fungi.computer/parakeet-testing@0.3.23':
     resolution: {integrity: sha512-U9hLlDzPfwVhjnhm9whcbKxO7Q/kh1WxNLjQ3ddN+qLSBDBOWj24FbVT1COIIkhM/vH16kIK40jvcDigqPR5WA==}
 
-  '@fungi.computer/parakeet@0.21.35':
-    resolution: {integrity: sha512-rcMex+yncGududmqipvv1KdhPXSn8mAJvcVG1CGHrP0g0cpeQsNR8HJ8zMQYx6UFdkJneGeQ0ZoFqGXCN1m1UA==}
+  '@fungi.computer/parakeet@0.21.36':
+    resolution: {integrity: sha512-ew+crT4ypf624koKUqJPDKry/SGgUGe6R6I1lLsb+QYPJN94Y8erT+LCjt9vy2EBRQCyO4vlR0K3xhGvlxuWSQ==}
     peerDependencies:
       '@tanstack/react-query': ^5.102.8
       react: ^18.2.0 || ^19.2.0
@@ -5266,7 +5266,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/parakeet@0.21.35(@aws-sdk/credential-provider-node@3.972.102)(@babel/core@7.29.17)(@babel/template@7.29.17)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/react@18.3.3)(debug@4.4.3)(hono@4.13.5)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(undici@8.11.2)(ws@8.23.2)':
+  '@fungi.computer/parakeet@0.21.36(@aws-sdk/credential-provider-node@3.972.102)(@babel/core@7.29.17)(@babel/template@7.29.17)(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/query-core@5.102.8)(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@tanstack/react-query@5.102.8(react@18.3.1))(@types/json-schema@7.0.15)(@types/react@18.3.3)(debug@4.4.3)(hono@4.13.5)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(undici@8.11.2)(ws@8.23.2)':
     dependencies:
       '@earendil-works/pi-ai': 1.5.2(patch_hash=6cadc626a233fe0e43056cd2a61112cb5b5347572fbf9a2ec2870d19deb63bc8)(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(undici@8.11.2)(ws@8.23.2)(zod@4.4.3)
       '@fungi.computer/agar': 0.40.3(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@tanstack/react-query@5.102.8(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
