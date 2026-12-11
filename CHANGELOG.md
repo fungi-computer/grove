@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.36.11
+
+### Patch Changes
+
+- Changes since 0.36.10:
+
+  - fix(grove): open straight into the chat and move issues to the rail
+
 ## 0.36.10
 
 ### Patch Changes

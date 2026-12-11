@@ -32,11 +32,14 @@ export function AgentRail({
   agentFilterId,
   websitesSelected,
   websitesVisible,
+  issuesSelected,
+  issuesVisible,
   canCreate,
   modelsMissing,
   createOpen,
   onAll,
   onWebsites,
+  onIssues,
   onAgent,
   onCreate,
 }: {
@@ -47,19 +50,25 @@ export function AgentRail({
   agentFilterId: string | null;
   websitesSelected: boolean;
   websitesVisible: boolean;
+  issuesSelected: boolean;
+  /** The member may read the Team issue board. */
+  issuesVisible: boolean;
   canCreate: boolean;
   /** No model is connected yet, so a new Agent could not reply. */
   modelsMissing: boolean;
   createOpen: boolean;
   onAll: () => void;
   onWebsites: () => void;
+  onIssues: () => void;
   onAgent: (agentId: string) => void;
   onCreate: () => void;
 }) {
   const [attended, setAttended] = useState<string | null>(null);
   const cell = "grove-rail-cell relative size-12 rounded-field p-0";
   const allSelected =
-    agentFilterId === null && !(websitesSelected && websitesVisible);
+    agentFilterId === null &&
+    !(websitesSelected && websitesVisible) &&
+    !issuesSelected;
   return (
     <nav
       id="grove-agent-rail"
@@ -88,6 +97,19 @@ export function AgentRail({
           </RailMark>
         </Button>
       ) : null}
+      {issuesVisible ? (
+        <Button
+          variant="ghost"
+          aria-label="Issues"
+          aria-pressed={issuesSelected}
+          className={`${cell} ${issuesSelected ? "bg-base-300" : ""}`}
+          onClick={onIssues}
+        >
+          <RailMark>
+            <Sigil name="list" size={28} />
+          </RailMark>
+        </Button>
+      ) : null}
       <ScrollArea className="w-full flex-1" style={{ width: "100%" }}>
         <div className="flex flex-col items-center gap-1 py-1">
           {agents.map((agent) => (
@@ -97,10 +119,12 @@ export function AgentRail({
               aria-label={agentLabel(agent)}
               title={agentLabel(agent)}
               aria-pressed={
-                agentFilterId === agent.agentId && !websitesSelected
+                agentFilterId === agent.agentId &&
+                !websitesSelected &&
+                !issuesSelected
               }
               data-agent-id={agent.agentId}
-              className={`${cell} ${agentFilterId === agent.agentId && !websitesSelected ? "bg-base-300" : ""}`}
+              className={`${cell} ${agentFilterId === agent.agentId && !websitesSelected && !issuesSelected ? "bg-base-300" : ""}`}
               onPointerEnter={() => {
                 setAttended(agent.agentId);
               }}

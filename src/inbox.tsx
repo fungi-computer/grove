@@ -175,58 +175,10 @@ const subscribeNothing = (): (() => void) => () => undefined;
 export function InboxApp(props: InboxProps): React.JSX.Element {
   useAppContext(props.connection);
   return (
-    <InboxViews
+    <RoutedInbox
       key={JSON.stringify(queryKeys.of(props.connection))}
       {...props}
     />
-  );
-}
-
-/** Switching views preserves the conversation and the issue read's access state. */
-function InboxViews(props: InboxProps): React.JSX.Element {
-  const [view, setView] = useState<"inbox" | "issues">("inbox");
-  const canRead = props.connection?.capabilities.has(issueIndexRead) ?? false;
-  if (!canRead || !props.connection) return <RoutedInbox {...props} />;
-  return (
-    <div className="flex h-full min-h-0 flex-col bg-base-200 text-base-content">
-      <nav
-        aria-label="Grove views"
-        className="flex h-8 shrink-0 items-center gap-1 border-b border-base-300 px-2"
-      >
-        {(["inbox", "issues"] as const).map((value) => (
-          <Button
-            key={value}
-            size="xs"
-            className="h-7 min-h-0"
-            style={{ transition: "none" }}
-            variant={view === value ? "secondary" : "ghost"}
-            data-grove-view={value}
-            aria-pressed={view === value}
-            onClick={() => {
-              setView(value);
-            }}
-          >
-            {value === "inbox" ? "Inbox" : "Issues"}
-          </Button>
-        ))}
-      </nav>
-      <div
-        className={
-          view === "inbox"
-            ? "min-h-0 flex-1 [&_[data-inbox-app]]:h-full"
-            : "hidden"
-        }
-      >
-        <RoutedInbox {...props} />
-      </div>
-      <div
-        className={
-          view === "issues" ? "min-h-0 flex-1 overflow-y-auto" : "hidden"
-        }
-      >
-        <IssueBoard connection={props.connection} active={view === "issues"} />
-      </div>
-    </div>
   );
 }
 
@@ -401,6 +353,11 @@ function ConnectedInbox({
   // for the list and header; the pane itself waits for the new one.
   const openConversation = shownConversation(viewSnapshot.state);
   const [websitesOnly, setWebsitesOnly] = useState(false);
+  // The Team issue board takes the conversation pane until a conversation,
+  // an Agent or All is chosen; it is offered only to a member who may read it.
+  const canReadIssues = connection?.capabilities.has(issueIndexRead) ?? false;
+  const [issuesOpen, setIssuesOpen] = useState(false);
+  const issuesShown = issuesOpen && canReadIssues && connection !== null;
   const selectedAgentId = openConversation?.agentId ?? null;
   const selectedSessionId = openConversation?.sessionId ?? null;
   const [creation, setCreation] = useState<"agent" | "session" | null>(null);
@@ -535,6 +492,7 @@ function ConnectedInbox({
       if (startMutation.isError) startMutation.reset();
       websites.clear();
       setWebsitesOnly(false);
+      setIssuesOpen(false);
       conversationView.select(
         { agentId, sessionId },
         fromOpenRequest ? "host" : "person",
@@ -673,6 +631,7 @@ function ConnectedInbox({
           if (startMutation.isError) startMutation.reset();
           websites.clear();
           setWebsitesOnly(false);
+          setIssuesOpen(false);
         } else beginHandoff(null);
         // Session creation can beat this App's visibility feed delta. Reload
         // the owner snapshot without delaying the new conversation opening.
@@ -1620,7 +1579,9 @@ function ConnectedInbox({
       ref={appRoot}
       className="inbox-app grove-shell @container/grove relative flex h-dvh min-h-0 bg-base-200 font-sans text-base-content"
       data-inbox-app
-      data-conversation={!!openConversation || websites.selected !== undefined}
+      data-conversation={
+        !!openConversation || websites.selected !== undefined || issuesShown
+      }
     >
       {connection ? (
         <>
@@ -1689,19 +1650,27 @@ function ConnectedInbox({
             agentFilterId={agentFilterId}
             websitesSelected={websitesOnly}
             websitesVisible={websites.canRead}
+            issuesSelected={issuesShown}
+            issuesVisible={canReadIssues}
             canCreate={connection !== null && canCreateAgent}
             modelsMissing={modelsMissing}
             createOpen={creation === "agent"}
             onAll={() => {
               setAgentFilterId(null);
               setWebsitesOnly(false);
+              setIssuesOpen(false);
             }}
             onWebsites={() => {
               setAgentFilterId(null);
               setWebsitesOnly(true);
+              setIssuesOpen(false);
+            }}
+            onIssues={() => {
+              setIssuesOpen(true);
             }}
             onAgent={(agentId) => {
               setWebsitesOnly(false);
+              setIssuesOpen(false);
               openLatest(agentId);
             }}
             onCreate={() => {
@@ -1938,7 +1907,11 @@ function ConnectedInbox({
       >
         <TeamNotices app={connection} />
         {reloadRequired ? <ReloadChat /> : null}
-        {websites.selected ? (
+        {issuesShown ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <IssueBoard connection={connection} active />
+          </div>
+        ) : websites.selected ? (
           <Suspense fallback={null}>
             <WebsiteConversation inbox={websites} ui={connection?.ui ?? null} />
           </Suspense>
