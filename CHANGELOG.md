@@ -1,5 +1,16 @@
 # @fungi.computer/grove
 
+## 0.36.17
+
+### Patch Changes
+
+- Changes since 0.36.16:
+
+  - fix(grove): show a picture the Agent reads back outside the folded tool row
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.21.45
+
 ## 0.36.16
 
 ### Patch Changes

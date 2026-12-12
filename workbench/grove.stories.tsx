@@ -466,6 +466,21 @@ export const PrintsPanel = () => (
   />
 );
 
+/** An Agent that read a saved image back: the picture shows in the thread. */
+export const ReadBackImage = () => (
+  <Workbench
+    scenario="read-back-image"
+    openRequest={{
+      kind: "navigate",
+      requestId: "grove-read-back-image",
+      params: [
+        { key: "agent", value: "gardener" },
+        { key: "session", value: "gardener-1" },
+      ],
+    }}
+  />
+);
+
 /** One of each owner state in the list; the rest seen. */
 export const OwnerStates = () => <Workbench scenario="owner-states" />;
 /** The same states beside an open conversation. */

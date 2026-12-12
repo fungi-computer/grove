@@ -146,6 +146,7 @@ export type GroveScenario =
   | "queued-cancel"
   | "timeline"
   | "prints-panel"
+  | "read-back-image"
   | "websites"
   | "websites-held"
   | "websites-collision"
@@ -744,7 +745,10 @@ function previewSession(
     );
     snapshot = { ...snapshot, messages, terminals };
   }
-  if (scenario === "prints-panel" && sessionId === "gardener-1") {
+  if (
+    (scenario === "prints-panel" || scenario === "read-back-image") &&
+    sessionId === "gardener-1"
+  ) {
     const settledReply = snapshot.messages.find(
       (message) => message.value.role === "assistant",
     )?.value;
@@ -806,7 +810,16 @@ function previewSession(
           toolCallId: "panel-execute",
           toolName: "execute",
           content: [
-            { type: "text", text: JSON.stringify(panel) },
+            {
+              type: "text",
+              // A Hub Agent reads the saved file back itself, because the
+              // generation result reaches it later as an approval message.
+              text: JSON.stringify(
+                scenario === "read-back-image"
+                  ? { path: panel.destination.path, bytes: panel.bytes }
+                  : panel,
+              ),
+            },
             { type: "image", data: printsPanelPng, mimeType: "image/png" },
           ],
           isError: false,

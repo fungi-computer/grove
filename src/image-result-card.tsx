@@ -84,6 +84,53 @@ export function claimsPrintsPanel(item: ParakeetToolItem): boolean {
   return printsPanels(item) !== undefined;
 }
 
+/**
+ * The pictures a finished `execute` collected (`files.read` or `images.view`
+ * on an image), when the result is not a Prints panel. The tool row is folded
+ * until opened, so without this an Agent that reads back the image it just
+ * made leaves the person with only its words.
+ */
+function collectedPictures(
+  item: ParakeetToolItem,
+): readonly { data: string; mimeType: string }[] {
+  if (
+    item.name !== "execute" ||
+    item.status !== "completed" ||
+    item.result === undefined ||
+    printsPanels(item) !== undefined
+  )
+    return [];
+  return item.result.content.flatMap((part) =>
+    part.type === "image" ? [part] : [],
+  );
+}
+
+/** Whether the card shows this tool result's collected pictures, so the tool body must not repeat them. */
+export function claimsCollectedPictures(item: ParakeetToolItem): boolean {
+  return collectedPictures(item).length > 0;
+}
+
+/** Pictures shown outside the folded tool row. */
+function PictureStrip({
+  pictures,
+}: {
+  pictures: readonly { data: string; mimeType: string }[];
+}): React.JSX.Element {
+  return (
+    <div className="flex flex-col items-start gap-2 px-3 py-2">
+      {pictures.map((picture, index) => (
+        <img
+          alt="Image from the Agent's tool"
+          className="max-w-full rounded-box"
+          key={index}
+          src={`data:${picture.mimeType};base64,${picture.data}`}
+          style={{ maxHeight: 320 }}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** One Prints panel's "Open in Prints" action, through the media role. */
 function PrintsResultAction({
   printId,
@@ -151,6 +198,8 @@ export function ImageResultCard({
   capabilities?: CapabilityDirectory | undefined;
   ui: AppRoot["ui"];
 }): React.JSX.Element | null {
+  const collected = collectedPictures(item);
+  if (collected.length > 0) return <PictureStrip pictures={collected} />;
   const panels = printsPanels(item);
   if (panels && capabilities) {
     const pictures = (item.result?.content ?? []).flatMap((part) =>

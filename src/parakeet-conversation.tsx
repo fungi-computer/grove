@@ -27,7 +27,11 @@ import type {
   ParakeetDraftIdentity,
 } from "@fungi.computer/parakeet/headless";
 import { FileResultAction } from "./file-result-action.js";
-import { claimsPrintsPanel, ImageResultCard } from "./image-result-card.js";
+import {
+  claimsCollectedPictures,
+  claimsPrintsPanel,
+  ImageResultCard,
+} from "./image-result-card.js";
 import { ApprovalOwners } from "./approval-owners.js";
 import { GameShareCard, gameShareDisplayText } from "./game-share-card.js";
 import "@fungi.computer/stipe/fonts-mono.css";
@@ -279,7 +283,8 @@ export function ParakeetConversation({
   );
   const claimsToolMedia = useCallback(
     (item: ParakeetToolItem) =>
-      capabilities !== undefined && claimsPrintsPanel(item),
+      claimsCollectedPictures(item) ||
+      (capabilities !== undefined && claimsPrintsPanel(item)),
     [capabilities],
   );
   // The Agent can rename itself mid-conversation; the header and lists read its
