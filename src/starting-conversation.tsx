@@ -198,7 +198,7 @@ export function StartingConversation({
         New conversation
       </h2>
       <div className="flex min-h-0 flex-1 flex-col">
-        <HeadLoading agent={agent} message="Starting conversation…" />
+        <HeadLoading agent={agent} />
       </div>
       <Card className="parakeet-composer-shell mx-2 mb-2 flex-none">
         <Composer

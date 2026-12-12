@@ -1287,9 +1287,21 @@ function ConnectedInbox({
   // the empty state can only show after both have declined.
   const [autoDecided, setAutoDecided] = useState(services.autoOpen !== true);
   useEffect(() => {
-    if (!autoDecided && connection && !directoryLoading && !loadingSessions)
+    if (
+      !autoDecided &&
+      measuredDesktop !== null &&
+      connection &&
+      !directoryLoading &&
+      !loadingSessions
+    )
       setAutoDecided(true);
-  }, [autoDecided, connection, directoryLoading, loadingSessions]);
+  }, [
+    autoDecided,
+    connection,
+    directoryLoading,
+    loadingSessions,
+    measuredDesktop,
+  ]);
   // A Team's first conversation is its setup: the Agent opens it by asking its
   // first question, as if the person had chosen "Set me up". The host's setup
   // facts can arrive after the conversation starts, so this waits for them and
@@ -1923,7 +1935,7 @@ function ConnectedInbox({
             autoFocus={desktop || readyToType}
           />
         ) : pendingSelection !== null && openConversation === null ? (
-          <PaneLoading message="Opening conversation…" />
+          <PaneLoading />
         ) : openConversation ? (
           <Conversation
             open={openConversation}
@@ -1949,15 +1961,7 @@ function ConnectedInbox({
         ) : reloadRequired ? (
           <p className="m-auto text-sm text-dim">Chat couldn't load.</p>
         ) : !connection || directoryLoading ? (
-          <PaneLoading
-            message={
-              connection
-                ? canCreateAgent
-                  ? "Getting Shiitake ready…"
-                  : "Loading Agents…"
-                : "Connecting to Oyster…"
-            }
-          />
+          <PaneLoading />
         ) : modelsMissing && (agents.length > 0 || canCreateAgent) ? (
           <ModelSetup
             connection={connection}
@@ -2019,7 +2023,7 @@ function ConnectedInbox({
         ) : !autoDecided ? (
           // The automatic open or start decides in the effects above. Until
           // they have, the pane is still loading, never an empty state.
-          <PaneLoading message="Opening conversation…" />
+          <PaneLoading />
         ) : (
           (startFailureNotice ??
           (inboxFailureInPane && inboxFailureAlert ? (

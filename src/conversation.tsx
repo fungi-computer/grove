@@ -183,16 +183,7 @@ export function Conversation({
       {renderConversation ? (
         renderConversation(open, composeDraft, onOpen)
       ) : (
-        <Suspense
-          fallback={
-            loading ?? (
-              <HeadLoading
-                agent={loadingAgent}
-                message="Opening conversation…"
-              />
-            )
-          }
-        >
+        <Suspense fallback={loading ?? <HeadLoading agent={loadingAgent} />}>
           <ParakeetConversation
             session={session}
             draftIdentity={{ agentId: open.agentId, sessionId: open.sessionId }}

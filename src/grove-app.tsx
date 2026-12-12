@@ -1,6 +1,6 @@
 import type { AppRoot } from "@fungi.computer/agar";
 import { Suspense } from "react";
-import { HeadLoading } from "./head-loading.js";
+import { PaneLoading } from "./pane-loading.js";
 import type { InboxServices } from "./conversation.js";
 import { lazyGroveModule, ModuleLoadBoundary } from "./lost-module.js";
 
@@ -20,7 +20,7 @@ export type GroveAppProps = Readonly<{
 export function GroveApp(props: GroveAppProps): React.JSX.Element {
   return (
     <ModuleLoadBoundary>
-      <Suspense fallback={<HeadLoading message="Getting ready…" />}>
+      <Suspense fallback={<PaneLoading />}>
         <InboxApp
           connection={props.connection}
           {...(props.services === undefined

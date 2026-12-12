@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.36.23
+
+### Patch Changes
+
+- Changes since 0.36.22:
+
+  - fix(grove): open conversations without a second connecting screen
+
 ## 0.36.22
 
 ### Patch Changes
