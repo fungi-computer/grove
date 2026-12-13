@@ -52,6 +52,7 @@ import {
 } from "./agent-extensions-control.js";
 import type {
   AgentAccessOperation,
+  AppPermissionRequest,
   AppRoot,
   AppStatusItem,
 } from "@fungi.computer/agar";
@@ -149,11 +150,42 @@ import {
   Conversation,
   type InboxServices,
 } from "./conversation.js";
-import { messageNotice } from "@fungi.computer/agar/notices";
+import { failureNotice, messageNotice } from "@fungi.computer/agar/notices";
 const WebsiteConversation = lazyGroveModule(async () => {
   const module = await import("./website-conversation.js");
   return module.WebsiteConversation;
 });
+
+function requestAccess(
+  ui: AppRoot["ui"] | undefined,
+  request: AppPermissionRequest,
+) {
+  if (!ui) return;
+  void ui
+    .requestAppPermissions(request)
+    .then(
+      (outcome) => {
+        if (outcome === "declined")
+          return ui.notify(
+            messageNotice(
+              "Access was declined. Grove’s permissions are unchanged.",
+              "warning",
+              { reach: "desktop" },
+            ),
+          );
+        return undefined;
+      },
+      (cause: unknown) =>
+        ui.notify(
+          failureNotice("Grove could not request access", cause, {
+            reach: "desktop",
+          }),
+        ),
+    )
+    .catch((cause: unknown) => {
+      console.error("Grove permission notice failed", cause);
+    });
+}
 
 const conversationAccess: readonly AgentAccessOperation[] = [
   "agent.read",
@@ -759,12 +791,7 @@ function ConnectedInbox({
           : undefined,
       openPermissions: () => {
         // An empty request opens this App's permissions in the host.
-        void connection?.ui
-          .requestAppPermissions({})
-          .catch((cause: unknown) => {
-            console.error("Chat inbox or permission request failed", cause);
-            return undefined;
-          });
+        requestAccess(connection?.ui, {});
       },
     },
     connection?.commands,
@@ -877,11 +904,7 @@ function ConnectedInbox({
     ) ?? conversationAgents.at(0);
   const canStart = canWriteAgent && startAgent !== undefined;
   const requestAgentAccess = () => {
-    void connection?.ui
-      .requestAppPermissions({ agents: groveAgentAccess })
-      .catch((cause: unknown) => {
-        console.error("Chat inbox or permission request failed", cause);
-      });
+    requestAccess(connection?.ui, { agents: groveAgentAccess });
   };
   const agentNotice =
     createdAgent &&
@@ -1113,7 +1136,7 @@ function ConnectedInbox({
         say(
           cause instanceof AppError && cause.code === "CAPABILITY_DENIED"
             ? `Couldn't ${change.kind} ${label}: this App isn't allowed to change this Agent's extensions.`
-            : `Couldn't ${change.kind} ${label}. Check your connection and try again.`,
+            : failureMessage(`Couldn't ${change.kind} ${label}`, cause),
         );
       }
     },
@@ -1786,14 +1809,9 @@ function ConnectedInbox({
                     <Button
                       variant="ghost"
                       onClick={() => {
-                        void connection?.ui
-                          .requestAppPermissions({ agents: conversationAccess })
-                          .catch((cause: unknown) => {
-                            console.error(
-                              "Chat inbox or permission request failed",
-                              cause,
-                            );
-                          });
+                        requestAccess(connection?.ui, {
+                          agents: conversationAccess,
+                        });
                       }}
                     >
                       Allow conversation access

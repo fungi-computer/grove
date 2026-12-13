@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { AppRoot } from "@fungi.computer/agar";
 import { Button } from "@fungi.computer/caps/components/button";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
-import { FailureLine } from "@fungi.computer/caps/components/failure-line";
+import { openModelSetup } from "./open-model-setup.js";
 import { ShiitakeAvatar } from "./agent-head.js";
 
 const steps = [
@@ -30,16 +30,13 @@ export function ModelSetup({
   /** One-column Grove: the Agent list lives in a sheet, so the card offers it. */
   navigation?: { open: boolean; onOpen: () => void };
 }) {
-  const [failed, setFailed] = useState(false);
   const [opening, setOpening] = useState(false);
   const open = async () => {
-    setFailed(false);
     setOpening(true);
     try {
-      setFailed((await connection.ui.openSetup("model")) !== "opened");
+      await openModelSetup(connection.ui);
     } catch (cause: unknown) {
-      console.error("Grove could not open model setup", cause);
-      setFailed(true);
+      console.error("Grove model setup notice failed", cause);
     } finally {
       setOpening(false);
     }
@@ -78,16 +75,6 @@ export function ModelSetup({
         >
           Agents and conversations
         </Button>
-      ) : null}
-      {failed ? (
-        <FailureLine
-          role="alert"
-          message="Model keys could not open. Try opening them again."
-          onRetry={() => void open()}
-          onDismiss={() => {
-            setFailed(false);
-          }}
-        />
       ) : null}
       <ol className="m-0 grid list-none gap-lg p-0 text-sm @xl:grid-cols-3">
         {steps.map((step, index) => (

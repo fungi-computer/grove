@@ -71,7 +71,7 @@ function ApprovalOwner({
   const family = view?.canSetAutoApprove === true;
   const module = view?.record.module;
   const access = view?.record.access;
-  const appName = view?.record.description.app?.displayName ?? "this App";
+  const appName = view?.record.description.subject?.displayName ?? "this App";
   const source = useMemo<ApprovalSource | undefined>(() => {
     if (!answerable) return undefined;
     return {
@@ -107,7 +107,18 @@ function ApprovalOwner({
         !family || module === undefined || access === undefined
           ? undefined
           : {
-              label: `Always allow ${appName} to ${access === "write" ? "make changes" : "act outside Fungi"}`,
+              label:
+                module === "git.team.apps"
+                  ? `Always allow ${appName} to publish Apps`
+                  : `Always allow ${appName} to ${access === "write" ? "make changes" : "act outside Fungi"}`,
+              summary:
+                module === "git.team.apps"
+                  ? `Give ${appName} the Publish Apps permission for this Team. App customization, Site publishing and Team dashboard changes can run without these cards. You can revoke this in the Agent’s Connectors permissions.`
+                  : undefined,
+              activeSummary:
+                module === "git.team.apps"
+                  ? `Publish Apps is on for ${appName}. Approve this action to continue.`
+                  : undefined,
               enable: async () => {
                 const result = await capabilities
                   .require(approvals)

@@ -19,6 +19,7 @@ import type { AppRoot, SetupState } from "@fungi.computer/agar";
 import { queryKeys } from "@fungi.computer/agar/query";
 import { useQueryClient } from "@tanstack/react-query";
 import type { RowV1 } from "@fungi.computer/gills";
+import { openModelSetup } from "./open-model-setup.js";
 import { openAdmissionLink, openBilling } from "./admission-link.js";
 import { showConversationToast } from "./conversation-toast.js";
 import type {
@@ -207,9 +208,10 @@ export function hostFactsFor(
             fix: {
               label: "Add a model key",
               onSelect: () => {
-                void ui?.openSetup("model").catch((cause: unknown) => {
-                  console.error("Grove could not open model setup", cause);
-                });
+                if (ui)
+                  void openModelSetup(ui).catch((cause: unknown) => {
+                    console.error("Grove model setup notice failed", cause);
+                  });
               },
             },
           },
