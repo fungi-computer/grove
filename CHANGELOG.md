@@ -1,5 +1,30 @@
 # @fungi.computer/grove
 
+## 0.38.0
+
+### Minor Changes
+
+- Changes since 0.37.2:
+
+  - fix(grove): capitalize approval source labels
+  - fix(approvals): keep size details in owner review copy
+  - fix(approvals): attest origins and clarify grove review
+  - fix(grove): expose the approval card lazy import to analysis
+  - fix(grove): retain approval errors in redacted diagnostics
+  - fix(grove): report approval transport failures
+  - feat(grove): add team approvals beside inbox
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/approvals@0.5.1
+  - @fungi.computer/agar@0.43.3
+  - @fungi.computer/agar-browser@0.3.16
+  - @fungi.computer/parakeet@0.22.3
+  - @fungi.computer/session-wire@0.0.33
+  - @fungi.computer/shiitake@0.25.36
+  - @fungi.computer/shiitake-extensions@0.17.36
+
 ## 0.37.2
 
 ### Patch Changes

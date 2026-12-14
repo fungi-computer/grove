@@ -2269,6 +2269,7 @@ export function createGroveFixture(
     },
   } satisfies InboxServices;
   return {
+    capabilities,
     connection: scenario === "disconnected" ? null : connection,
     storage,
     services,

@@ -1,15 +1,21 @@
+import * as Redacted from "effect/Redacted";
 import { approvals } from "@fungi.computer/agar/approvals";
 import type { CapabilityDirectory } from "@fungi.computer/agar";
 import {
   MAX_APPROVAL_DENIAL_NOTE_LENGTH,
   type ApprovalView,
+  type ApprovalAnswerInput,
 } from "@fungi.computer/approvals";
 import {
+  approvalCardCopy,
+  approvalRefusal,
   useApprovalAwaiting,
   useParakeetInteractions,
   useTimeline,
   type ApprovalSource,
 } from "@fungi.computer/parakeet/headless";
+import { Button } from "@fungi.computer/caps/components/button";
+import { failureMessage } from "@fungi.computer/agar/errors";
 import { useWaitingRecordIds } from "./approval-awaiting.js";
 import {
   useCallback,
@@ -83,7 +89,6 @@ function ApprovalOwner({
         };
       },
       answer: async (input) => {
-        const client = capabilities.require(approvals);
         const answer =
           input.decision === "always-allow"
             ? undefined
@@ -94,7 +99,8 @@ function ApprovalOwner({
               };
         if (answer === undefined)
           return { kind: "refused", reason: "not-eligible" };
-        const result = await client.answer(
+        const result = await answerApproval(
+          capabilities,
           input.denialNote === undefined
             ? answer
             : { ...answer, denialNote: input.denialNote },
@@ -159,7 +165,7 @@ function ApprovalOwner({
     home: "",
     width: 72,
     noteLimit: MAX_APPROVAL_DENIAL_NOTE_LENGTH,
-    onFailure: reportAnswerFailure,
+    onFailure: reportFailure,
     onUnshowable: (message) => {
       store.toast({ variant: "error", message });
     },
@@ -167,8 +173,8 @@ function ApprovalOwner({
   return null;
 }
 
-function reportAnswerFailure(cause: unknown) {
-  console.warn(answerFailure, cause);
+function reportFailure(cause: unknown) {
+  console.warn(answerFailure, Redacted.make(cause));
 }
 
 /**
@@ -212,5 +218,154 @@ export function ApprovalOwners({
           ))}
       {children}
     </>
+  );
+}
+
+/** Both Grove surfaces send the revision shown, through the member-bound owner. */
+function answerApproval(
+  capabilities: CapabilityDirectory,
+  input: ApprovalAnswerInput,
+) {
+  return capabilities.require(approvals).answer(input);
+}
+
+/** A standalone review of the same ledger record the Session composer answers. */
+export function ApprovalRequestCard({
+  view,
+  capabilities,
+  onChanged,
+  notify,
+}: Readonly<{
+  view: ApprovalView;
+  capabilities: CapabilityDirectory;
+  onChanged: () => void;
+  notify: (message: string) => void;
+}>) {
+  const [pending, setPending] = useState(false);
+  const sending = useRef(false);
+  const { record } = view;
+  const copy = approvalCardCopy(view, undefined, {
+    width: 72,
+    home: "",
+    now: Date.now(),
+  }).content;
+  const fields = record.description.fields ?? [];
+  const origin = record.description.source;
+  const source =
+    origin?.kind === "channel"
+      ? `${origin.provider.charAt(0).toUpperCase()}${origin.provider.slice(1)} channel`
+      : origin?.kind === "session"
+        ? "Agent Session"
+        : "Not recorded";
+  const action =
+    record.description.subject?.operationLabel ??
+    `${record.module}.${record.operation}`;
+  const minutes = Math.max(
+    0,
+    Math.floor((Date.now() - record.requestedAt) / 60_000),
+  );
+  async function answer(decision: "approve" | "deny") {
+    if (sending.current) return;
+    sending.current = true;
+    setPending(true);
+    try {
+      const result = await answerApproval(capabilities, {
+        recordId: record.recordId,
+        expectedRevision: record.revision,
+        decision,
+      });
+      if (result.kind === "refused")
+        notify(approvalRefusal(result.reason, decision));
+      onChanged();
+    } catch (cause) {
+      const message = failureMessage(
+        "Couldn't send your approval answer",
+        cause,
+      );
+      reportFailure(cause);
+      notify(message);
+    } finally {
+      sending.current = false;
+      setPending(false);
+    }
+  }
+  return (
+    <article
+      aria-label={`${record.requester.displayName}: ${action}`}
+      className="border-b border-base-300 last:border-b-0"
+    >
+      <div className="grid grid-cols-[1fr_auto] items-start gap-x-3 px-3 py-1 @min-[800px]:grid-cols-[minmax(7rem,1fr)_minmax(12rem,3fr)_minmax(7rem,1fr)_3rem_10rem] @min-[800px]:items-center @min-[800px]:py-0">
+        <span className="flex min-w-0 items-center gap-2 text-sm @min-[800px]:h-8">
+          <span
+            aria-hidden="true"
+            className="size-2 flex-none rounded-full bg-warning"
+          />
+          {record.requester.displayName}
+        </span>
+        <details className="col-span-2 row-start-2 min-w-0 text-sm @min-[800px]:col-span-1 @min-[800px]:row-start-auto">
+          <summary className="cursor-pointer py-1 [overflow-wrap:anywhere] @min-[800px]:truncate">
+            {action}
+          </summary>
+          <div className="space-y-2 pb-3">
+            <dl className="space-y-1">
+              {fields.map((field, index) => (
+                <div key={index}>
+                  <dt className="text-dim">{field.label}</dt>
+                  <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    {field.value}
+                  </dd>
+                </div>
+              ))}
+              {record.description.omittedFields ? (
+                <div>
+                  <dt>More input fields</dt>
+                  <dd>{record.description.omittedFields}</dd>
+                </div>
+              ) : null}
+              {copy.details?.map((field) => (
+                <div key={field.label}>
+                  <dt className="text-dim">{field.label}</dt>
+                  <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    {field.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </details>
+        <span
+          aria-label="Source"
+          className="col-span-2 text-xs text-dim @min-[800px]:col-span-1"
+        >
+          {source}
+        </span>
+        <time
+          dateTime={new Date(record.requestedAt).toISOString()}
+          className="col-start-2 row-start-1 text-right text-xs text-dim @min-[800px]:col-start-auto @min-[800px]:row-start-auto @min-[800px]:text-left"
+        >
+          {minutes < 1 ? "Now" : `${String(minutes)}m`}
+        </time>
+        <div className="col-span-2 flex gap-2 py-1 @min-[800px]:col-span-1 @min-[800px]:py-0">
+          <Button
+            size="sm"
+            disabled={pending || !view.canAnswer}
+            onClick={() => void answer("approve")}
+          >
+            Approve
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending || !view.canAnswer}
+            onClick={() => void answer("deny")}
+          >
+            Deny
+          </Button>
+        </div>
+        <p className="col-span-2 pb-2 text-xs text-dim @min-[800px]:col-span-5">
+          {copy.summary}
+        </p>
+      </div>
+    </article>
   );
 }
