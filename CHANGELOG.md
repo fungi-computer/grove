@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.38.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/caps@0.20.9
+  - @fungi.computer/parakeet@0.22.4
+
 ## 0.38.0
 
 ### Minor Changes
