@@ -1,5 +1,17 @@
 # @fungi.computer/grove
 
+## 0.38.7
+
+### Patch Changes
+
+- Changes since 0.38.6:
+
+  - fix(tooling): align nightly proofs with current behavior
+
+- Updated dependencies
+  - @fungi.computer/caps@0.20.10
+  - @fungi.computer/parakeet@0.22.10
+
 ## 0.38.6
 
 ### Patch Changes
