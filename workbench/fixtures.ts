@@ -1,5 +1,6 @@
 import { type Json } from "@fungi.computer/session-wire/extensions";
 import {
+  createSessionClient,
   AcceptedSchema,
   parseSessionSnapshot,
 } from "@fungi.computer/session-wire";
@@ -153,6 +154,7 @@ export type GroveScenario =
   | "inbox"
   | "long-model"
   | "model-picker"
+  | "runtime-thinking"
   | "safety-notice"
   | "seller-closed"
   | "thousand"
@@ -349,6 +351,24 @@ function previewSession(
   // The ordinary reply preview carries a real catalog identity and nonzero
   // usage; opaque "auto" placeholders cannot prove the composer's readouts.
   const catalogReply = scenario === "inbox" && sessionId === "gardener-1";
+  // The fake host owns its default just as the real acquisition owner does.
+  const inheritedModel: ModelPreference =
+    scenario === "model-picker"
+      ? { providerId: "@fungi", modelId: "openai/gpt-6-luna" }
+      : catalogReply
+        ? {
+            providerId: "cloudflare-workers-ai",
+            modelId: "@cf/moonshotai/kimi-k2.6",
+          }
+        : scenario === "long-model"
+          ? {
+              providerId: "openai",
+              modelId: "gpt-6-luna-long-context-preview-2026-10-28",
+            }
+          : scenario === "conversation-answered-inbox-lag"
+            ? { providerId: "openai", modelId: "openai/gpt-6-luna" }
+            : { providerId: "camel", modelId: "auto" };
+
   const prompt =
     scenario === "websites" ||
     scenario === "websites-held" ||
@@ -394,19 +414,8 @@ function previewSession(
                     value: {
                       role: "assistant",
                       api: "pi",
-                      provider: catalogReply
-                        ? "cloudflare-workers-ai"
-                        : scenario === "conversation-answered-inbox-lag" ||
-                            scenario === "long-model"
-                          ? "openai"
-                          : "camel",
-                      model: catalogReply
-                        ? "@cf/moonshotai/kimi-k2.6"
-                        : scenario === "long-model"
-                          ? "gpt-6-luna-long-context-preview-2026-10-28"
-                          : scenario === "conversation-answered-inbox-lag"
-                            ? "openai/gpt-6-luna"
-                            : "auto",
+                      provider: inheritedModel.providerId,
+                      model: inheritedModel.modelId,
                       content: [
                         {
                           type: "text",
@@ -1437,7 +1446,12 @@ function previewSession(
     cancel: unsupported,
     abort: unsupported,
     modelPreference: {
-      read: () => Promise.resolve(chosenModel),
+      read: (input) =>
+        Promise.resolve(
+          input?.effective === true
+            ? (chosenModel ?? inheritedModel)
+            : chosenModel,
+        ),
       set: (next) => {
         if (scenario !== "model-picker") return unsupported();
         chosenModel = next;
@@ -1837,13 +1851,25 @@ export function createGroveFixture(
     }
   }
   const createdAgents: AppAgent[] = [];
-  if (scenario === "model-picker")
+  if (scenario === "model-picker" || scenario === "runtime-thinking")
     capabilities.provide(agentSessionRead, {
       open: () =>
         Promise.resolve({
           fetch: (request: Request) => {
             if (new URL(request.url).pathname !== "/models")
               throw new Error("Unexpected Agent read");
+            if (scenario === "runtime-thinking")
+              return Promise.resolve(
+                Response.json([
+                  {
+                    providerId: "cloudflare-workers-ai",
+                    providerName: "Workers AI",
+                    id: "@cf/moonshotai/kimi-k2.6",
+                    name: "Kimi K2.6",
+                    reasoning: ["high"],
+                  },
+                ]),
+              );
             return Promise.resolve(
               Response.json([
                 {
@@ -1859,7 +1885,7 @@ export function createGroveFixture(
           close: () => Promise.resolve(),
           [Symbol.dispose]: () => undefined,
         }),
-      openInbox: unsupported,
+      openInbox: () => capabilities.require(agentSessionWrite).openInbox(),
     });
   capabilities.provide(agentList, {
     list: async () => {
@@ -2097,6 +2123,12 @@ export function createGroveFixture(
     // The real app opens a first conversation by itself; the workbench does too.
     autoOpen: true,
     openAgent: (_capabilities, { agentId }) => {
+      if (scenario === "runtime-thinking")
+        return Promise.resolve({
+          baseUrl: "http://127.0.0.1:61945",
+          fetch: globalThis.fetch,
+          close: () => Promise.resolve(),
+        });
       if (scenario === "open-error" && agentId === "maker")
         return Promise.reject(new Error("Maker is unavailable"));
       return Promise.resolve({
@@ -2106,6 +2138,8 @@ export function createGroveFixture(
       });
     },
     createClient: ({ baseUrl }) => {
+      if (scenario === "runtime-thinking")
+        return createSessionClient({ baseUrl });
       const agentId = new URL(baseUrl).pathname.slice(1);
       return {
         deleteSession: (sessionId) => {

@@ -1,3 +1,5 @@
+import { showConversationToast } from "./conversation-toast.js";
+import type { ModelPreference } from "@fungi.computer/session-wire/model-preference";
 import { useEffect, useState } from "react";
 import type { AppRoot } from "@fungi.computer/agar";
 import type { Session } from "@fungi.computer/session-wire";
@@ -17,6 +19,7 @@ export function ConversationCommands({
   commands,
   onForked,
   readModels,
+  onEffectiveModel,
 }: {
   connection: AppRoot | null;
   agentId: string;
@@ -24,16 +27,19 @@ export function ConversationCommands({
   commands: ParakeetCommandRuntime;
   onForked: (sessionId: string) => void;
   readModels: boolean;
+  onEffectiveModel: (model: ModelPreference | null | undefined) => void;
 }) {
+  const [revision, setRevision] = useState(0);
   const [modelCatalog, setModelCatalog] = useState<
     | { kind: "loading" }
-    | { kind: "unavailable" }
+    | { kind: "unavailable"; message: string }
     | { kind: "ready"; models: AgentModelList }
   >({ kind: "loading" });
   useEffect(() => {
     if (!connection || !readModels) return;
     const controller = new AbortController();
     setModelCatalog({ kind: "loading" });
+    onEffectiveModel(undefined);
     void readAgentModels(
       connection.capabilities,
       agentId,
@@ -43,15 +49,37 @@ export function ConversationCommands({
         if (!controller.signal.aborted)
           setModelCatalog({ kind: "ready", models });
       },
-      () => {
+      (cause: unknown) => {
         if (!controller.signal.aborted)
-          setModelCatalog({ kind: "unavailable" });
+          setModelCatalog({
+            kind: "unavailable",
+            message:
+              cause instanceof Error
+                ? cause.message
+                : "This Agent's model catalog is unavailable",
+          });
+      },
+    );
+    void session.modelPreference.read({ effective: true }).then(
+      (effective) => {
+        if (!controller.signal.aborted) onEffectiveModel(effective);
+      },
+      (cause: unknown) => {
+        if (controller.signal.aborted) return;
+        onEffectiveModel(null);
+        showConversationToast(connection.ui, {
+          variant: "error",
+          message:
+            cause instanceof Error
+              ? cause.message
+              : "The Agent's selected model could not be read. Try /model again.",
+        });
       },
     );
     return () => {
       controller.abort();
     };
-  }, [connection, agentId, readModels]);
+  }, [connection, agentId, session, readModels, revision, onEffectiveModel]);
   useEffect(() => {
     // One source owns the Session namespace. The model key, Settings and
     // /model all invoke the same command and Shiitake preference owner.
@@ -70,7 +98,12 @@ export function ConversationCommands({
           ? sessionModelCommandDefinitions(session, {
               sourceId: "grove-session",
               namespace: "session",
+              effectiveModel: () =>
+                session.modelPreference.read({ effective: true }),
               models: modelCatalog.kind === "ready" ? modelCatalog.models : [],
+              onModelChanged: () => {
+                setRevision((value) => value + 1);
+              },
               refreshModels: (signal) => {
                 if (!connection)
                   return Promise.reject(
@@ -91,8 +124,8 @@ export function ConversationCommands({
                         modelCatalog.kind === "loading"
                           ? "Loading this Agent's models"
                           : modelCatalog.kind === "ready"
-                            ? "This Agent has no available models"
-                            : "This Agent's model catalog is unavailable",
+                            ? "No model provider is connected. Connect one in Model keys in Settings, then try again."
+                            : modelCatalog.message,
                     },
             })
           : []),
