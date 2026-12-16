@@ -1,5 +1,16 @@
 # @fungi.computer/grove
 
+## 0.38.16
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.22.19
+  - @fungi.computer/knapsack@0.4.65
+  - @fungi.computer/session-wire@0.0.43
+  - @fungi.computer/shiitake@0.25.47
+  - @fungi.computer/shiitake-extensions@0.17.47
+
 ## 0.38.15
 
 ### Patch Changes
