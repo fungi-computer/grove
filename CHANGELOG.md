@@ -1,5 +1,21 @@
 # @fungi.computer/grove
 
+## 0.38.15
+
+### Patch Changes
+
+- Changes since 0.38.14:
+
+  - fix(grove): defer inference admission until send
+
+- Updated dependencies
+  - @fungi.computer/agar@0.44.2
+  - @fungi.computer/agar-browser@0.3.24
+  - @fungi.computer/parakeet@0.22.18
+  - @fungi.computer/session-wire@0.0.42
+  - @fungi.computer/shiitake@0.25.46
+  - @fungi.computer/shiitake-extensions@0.17.46
+
 ## 0.38.14
 
 ### Patch Changes

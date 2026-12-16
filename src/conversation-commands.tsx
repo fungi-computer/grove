@@ -60,13 +60,16 @@ export function ConversationCommands({
           });
       },
     );
-    void session.modelPreference.read({ effective: true }).then(
-      (effective) => {
-        if (!controller.signal.aborted) onEffectiveModel(effective);
+    // Opening reads saved metadata; it must not acquire an inference model.
+    void session.modelPreference.read().then(
+      (preference) => {
+        // No saved override leaves the recorded timeline model authoritative.
+        if (!controller.signal.aborted)
+          onEffectiveModel(preference ?? undefined);
       },
       (cause: unknown) => {
         if (controller.signal.aborted) return;
-        onEffectiveModel(null);
+        onEffectiveModel(undefined);
         showConversationToast(connection.ui, {
           variant: "error",
           message:
