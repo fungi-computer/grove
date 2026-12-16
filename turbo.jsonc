@@ -1,0 +1,19 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test:merge": {
+      "dependsOn": ["build", "@botanical/repository#build:workbench"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/tooling/deployment/journey/{surface-driver.ts,session-probe.mjs,error-text.mjs,composer-send.mjs}",
+        "$TURBO_ROOT$/tooling/deployment/caught-error.mjs",
+      ],
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/tooling/deployment/journey/{surface-driver.ts,error-text.d.mts}",
+      ],
+    },
+  },
+}
