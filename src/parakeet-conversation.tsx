@@ -1,3 +1,4 @@
+import type { ModelPreference } from "@fungi.computer/session-wire/model-preference";
 import almanacClient from "@fungi.computer/shiitake-extensions/almanac/client";
 import { messageAuthor } from "@fungi.computer/agar/agents";
 import goalClient from "@fungi.computer/shiitake-extensions/goal/client";
@@ -220,6 +221,7 @@ export function hostFactsFor(
 
 export function ParakeetConversation({
   session,
+  effectiveModel,
   draftIdentity,
   connection,
   commands,
@@ -234,6 +236,7 @@ export function ParakeetConversation({
   loading,
 }: {
   session: ParakeetSession;
+  effectiveModel?: ModelPreference | null | undefined;
   loading?: ReactNode;
   draftIdentity: ParakeetDraftIdentity;
   connection: AppRoot | null;
@@ -267,7 +270,10 @@ export function ParakeetConversation({
   const prompt = prefill?.send === true ? prefill : null;
   const draftPrefill = prompt === null ? (prefill ?? null) : null;
   // What the host knows, so the conversation can speak plainly before a run fails.
-  const hostFacts = useMemo(() => hostFactsFor(models, ui), [models, ui]);
+  const hostFacts = useMemo(
+    () => ({ ...hostFactsFor(models, ui), model: effectiveModel }),
+    [models, ui, effectiveModel],
+  );
   const onLink = useCallback(
     (href: string) => openAdmissionLink(ui, href),
     [ui],

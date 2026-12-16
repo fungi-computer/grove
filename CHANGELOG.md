@@ -1,5 +1,24 @@
 # @fungi.computer/grove
 
+## 0.38.14
+
+### Patch Changes
+
+- Changes since 0.38.13:
+
+  - fix(parakeet): share effective selection and settings row controls
+  - fix(parakeet): resolve thinking from the effective runtime model
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.21.1
+  - @fungi.computer/parakeet@0.22.17
+  - @fungi.computer/session-wire@0.0.41
+  - @fungi.computer/shiitake@0.25.45
+  - @fungi.computer/shiitake-extensions@0.17.45
+
 ## 0.38.13
 
 ### Patch Changes

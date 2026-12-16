@@ -794,3 +794,18 @@ export const SetupOneFrame = () => <SetupFrames single />;
 export const SetupOwnerAndMember = () => <SetupFrames member />;
 /** The claim was made, then the page reloaded before the prompt was sent. */
 export const SetupClaimedBeforeSend = () => <SetupFrames preclaimed />;
+
+/** Real SQLite/HTTP Session; start the runtime thinking browser fixture first. */
+export const RuntimeThinking = () => (
+  <Workbench
+    scenario="runtime-thinking"
+    openRequest={{
+      kind: "navigate",
+      requestId: "runtime-thinking",
+      params: [
+        { key: "agent", value: "gardener" },
+        { key: "session", value: "gardener-1" },
+      ],
+    }}
+  />
+);

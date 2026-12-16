@@ -1,3 +1,4 @@
+import type { ModelPreference } from "@fungi.computer/session-wire/model-preference";
 import type { StartDeadlines } from "./deadline.js";
 import { openAppAgent, type AppAgent } from "@fungi.computer/agar/agents";
 import type {
@@ -9,7 +10,7 @@ import type { RowV1 } from "@fungi.computer/gills";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
 import type { ParakeetCommandRuntime } from "@fungi.computer/parakeet/headless";
 import type { createSessionClient } from "@fungi.computer/session-wire";
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { HeadLoading } from "./head-loading.js";
 import { loadConversationCode } from "@fungi.computer/parakeet/conversation-view";
 import { lazyGroveModule, ModuleLoadBoundary } from "./lost-module.js";
@@ -156,6 +157,18 @@ export function Conversation({
   agentName?: string | undefined;
 }): React.JSX.Element {
   const session = open.session;
+  const [modelState, setModelState] = useState<{
+    session: typeof session;
+    model: ModelPreference | null | undefined;
+  } | null>(null);
+  const onEffectiveModel = useCallback(
+    (model: ModelPreference | null | undefined) => {
+      setModelState({ session, model });
+    },
+    [session],
+  );
+  const effectiveModel =
+    modelState?.session === session ? modelState.model : undefined;
   const pane = useRef<HTMLElement>(null);
   useEffect(() => {
     pane.current?.toggleAttribute("inert", opening);
@@ -176,6 +189,7 @@ export function Conversation({
             session={session}
             commands={commands}
             onForked={onForked}
+            onEffectiveModel={onEffectiveModel}
             readModels={renderConversation === undefined}
           />
         </Suspense>
@@ -186,6 +200,7 @@ export function Conversation({
         <Suspense fallback={loading ?? <HeadLoading agent={loadingAgent} />}>
           <ParakeetConversation
             session={session}
+            effectiveModel={effectiveModel}
             draftIdentity={{ agentId: open.agentId, sessionId: open.sessionId }}
             connection={connection}
             commands={commands}
