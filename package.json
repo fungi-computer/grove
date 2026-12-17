@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/grove",
-  "version": "0.39.0",
+  "version": "0.39.1",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit",
     "lint": "eslint src workbench test backend .ladle --max-warnings=0"
@@ -9,10 +9,10 @@
     "@fungi.computer/agar": "0.45.0",
     "@fungi.computer/approvals": "0.6.0",
     "@fungi.computer/cairn": "0.1.1",
-    "@fungi.computer/caps": "0.21.1",
+    "@fungi.computer/caps": "0.22.0",
     "@fungi.computer/knapsack": "0.4.67",
     "@fungi.computer/maosaico": "0.3.1",
-    "@fungi.computer/parakeet": "0.22.22",
+    "@fungi.computer/parakeet": "0.22.23",
     "@fungi.computer/shiitake": "0.25.50",
     "@fungi.computer/sigils": "0.3.3",
     "@fungi.computer/sprite": "0.2.4",
