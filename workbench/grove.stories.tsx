@@ -795,6 +795,17 @@ export const SetupOwnerAndMember = () => <SetupFrames member />;
 /** The claim was made, then the page reloaded before the prompt was sent. */
 export const SetupClaimedBeforeSend = () => <SetupFrames preclaimed />;
 
+export const ConversationCompacting = () => (
+  <Conversation scenario="conversation-compacting" sessionId="gardener-0" />
+);
+export const ConversationModelRetry = () => (
+  <Conversation scenario="conversation-model-retry" sessionId="gardener-0" />
+);
+
+export const ConversationRestarted = () => (
+  <Conversation scenario="conversation-restarted" sessionId="gardener-0" />
+);
+
 /** Real SQLite/HTTP Session; start the runtime thinking browser fixture first. */
 export const RuntimeThinking = () => (
   <Workbench

@@ -184,8 +184,11 @@ export type GroveScenario =
   | "conversation-empty"
   | "conversation-loading"
   | "conversation-unavailable"
+  | "conversation-compacting"
+  | "conversation-model-retry"
   | "conversation-queued"
   | "conversation-failed"
+  | "conversation-restarted"
   | "failed-turn-retry"
   | "credit-refused"
   | "admission-retry"
@@ -382,6 +385,7 @@ function previewSession(
     status === "idle" &&
     ![
       "conversation-failed",
+      "conversation-restarted",
       "credit-refused",
       "conversation-interrupted",
       "conversation-cancelled",
@@ -450,13 +454,17 @@ function previewSession(
               : []),
           ],
     terminals:
-      scenario === "conversation-failed"
+      scenario === "conversation-failed" ||
+      scenario === "conversation-restarted"
         ? [
             {
               commandId,
               outcome: "failed",
               sequence: 2,
-              diagnostic: "The image provider is unavailable.",
+              diagnostic:
+                scenario === "conversation-restarted"
+                  ? "The Agent restarted mid-task. Ask it to continue."
+                  : "The image provider is unavailable.",
             },
           ]
         : scenario === "conversation-interrupted"
@@ -491,11 +499,24 @@ function previewSession(
     // Mirror the owner: a settled Session has its reply and reads idle; work
     // in play has only its prompt so far.
     activity:
-      status === "idle"
-        ? idleActivity
-        : status === "queued"
-          ? queuedActivity(`preview-queued-${sessionId}`)
-          : runningActivity(),
+      scenario === "conversation-compacting"
+        ? runningActivity({ compaction: { trigger: "threshold" } })
+        : scenario === "conversation-model-retry"
+          ? runningActivity({
+              retry: {
+                attempt: 1,
+                maxAttempts: 3,
+                delayMs: 2_000,
+                errorMessage:
+                  "The model provider is busy. Trying again shortly.",
+                scheduledAt: Date.now(),
+              },
+            })
+          : status === "idle"
+            ? idleActivity
+            : status === "queued"
+              ? queuedActivity(`preview-queued-${sessionId}`)
+              : runningActivity(),
     progress: null,
     attention: [],
     // A test extension advertises `/water`; Grove names no command itself.
@@ -1534,6 +1555,7 @@ export function createGroveFixture(
           scenario === "two-frames" ||
           scenario === "conversation-answered-inbox-lag" ||
           scenario === "conversation-failed" ||
+          scenario === "conversation-restarted" ||
           scenario === "credit-refused" ||
           scenario === "failed-turn-retry" ||
           scenario === "conversation-interrupted" ||
@@ -1802,6 +1824,7 @@ export function createGroveFixture(
       const errored =
         (scenario === "row-states" && agentId === "librarian" && index === 0) ||
         scenario === "conversation-failed" ||
+        scenario === "conversation-restarted" ||
         scenario === "credit-refused" ||
         scenario === "failed-turn-retry" ||
         scenario === "conversation-interrupted";

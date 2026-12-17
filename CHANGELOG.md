@@ -1,5 +1,25 @@
 # @fungi.computer/grove
 
+## 0.38.17
+
+### Patch Changes
+
+- Changes since 0.38.16:
+
+  - fix(shiitake): fence previous actor passes during restart
+  - fix(agents): settle interrupted turns and show progress
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/parakeet@0.22.20
+  - @fungi.computer/shiitake@0.25.48
+  - @fungi.computer/knapsack@0.4.66
+  - @fungi.computer/session-wire@0.0.44
+  - @fungi.computer/shiitake-extensions@0.17.48
+  - @fungi.computer/agar@0.44.3
+  - @fungi.computer/approvals@0.5.5
+  - @fungi.computer/agar-browser@0.3.25
+
 ## 0.38.16
 
 ### Patch Changes
