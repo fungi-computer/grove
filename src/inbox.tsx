@@ -46,6 +46,7 @@ import {
 } from "@fungi.computer/agar/agents";
 import { EditAgentControl } from "./edit-agent-control.js";
 import { AllowAppToolsControl } from "./allow-app-tools-control.js";
+import { AgentFullAccessControl } from "./agent-full-access-control.js";
 import {
   AgentExtensionsControl,
   type ExtensionChange,
@@ -86,6 +87,7 @@ import {
   useInboxData,
   useAgentInstructions,
   useAgentExtensions,
+  useAgentFullAccess,
   useAgentToolPolicy,
 } from "./queries.js";
 import {
@@ -1084,6 +1086,34 @@ function ConnectedInbox({
     connection,
     facetAgent?.agentId ?? null,
   );
+  const fullAccess = useAgentFullAccess(
+    connection,
+    facetAgent?.agentId ?? null,
+  );
+  const changeFullAccess = useCallback(
+    async (enabled: boolean) => {
+      if (!facetAgent) return;
+      const say = (message: string) => {
+        void connection?.ui
+          .notify(messageNotice(message, "error", { reach: "desktop" }))
+          .catch((cause: unknown) => {
+            console.error("Full access toast failed", cause);
+          });
+      };
+      try {
+        const result = await fullAccess.change.mutateAsync({
+          agentId: facetAgent.agentId,
+          enabled,
+        });
+        if (result.kind === "refused")
+          say("Couldn't change Full access: only the owner can.");
+      } catch (cause) {
+        console.error("Agent Full access change failed", cause);
+        say(failureMessage("Couldn't change Full access", cause));
+      }
+    },
+    [connection, facetAgent, fullAccess.change.mutateAsync],
+  );
   const saveInstructions = useCallback(
     async (
       agentId: string,
@@ -1778,6 +1808,16 @@ function ConnectedInbox({
                     extensions={extensions.read.data ?? undefined}
                     loading={extensions.read.isPending}
                     change={changeExtension}
+                  />
+                ) : null}
+                {facetAgent && fullAccess.canUse ? (
+                  <AgentFullAccessControl
+                    key={`full-access:${facetAgent.agentId}`}
+                    agentId={facetAgent.agentId}
+                    name={facetAgent.name}
+                    state={fullAccess.read.data ?? undefined}
+                    loading={fullAccess.read.isPending}
+                    change={changeFullAccess}
                   />
                 ) : null}
                 {connection && (canStart || canCreateAgent) ? (

@@ -1,4 +1,5 @@
 import { type Json } from "@fungi.computer/session-wire/extensions";
+import { approvals } from "@fungi.computer/agar/approvals";
 import {
   createSessionClient,
   AcceptedSchema,
@@ -2065,6 +2066,40 @@ export function createGroveFixture(
       detach: ({ agentId, installationId }) => {
         attached.get(agentId)?.delete(installationId);
         return Promise.resolve(extensionsOf(agentId));
+      },
+    });
+    // Gardener already runs with Full access; only the owner may change it.
+    const fullAccess = new Set<string>(["gardener"]);
+    capabilities.provide(approvals, {
+      list: () => Promise.resolve({ items: [], nextCursor: null }),
+      get: () => Promise.resolve(null),
+      answer: () => Promise.resolve({ kind: "refused", reason: "not-found" }),
+      setAutoApprove: () =>
+        Promise.resolve({ kind: "refused", reason: "not-eligible" }),
+      getFullAccess: ({ agentId }) =>
+        Promise.resolve({
+          agentId,
+          enabled: fullAccess.has(agentId),
+          exceptions:
+            agentId === "gardener"
+              ? [
+                  {
+                    module: "Garden journal",
+                    access: "write" as const,
+                    enabled: false,
+                    scope: "agent" as const,
+                  },
+                ]
+              : [],
+          canSet: true,
+        }),
+      setFullAccess: ({ agentId, enabled }) => {
+        if (enabled) fullAccess.add(agentId);
+        else fullAccess.delete(agentId);
+        return Promise.resolve({
+          kind: "updated" as const,
+          state: { agentId, enabled, exceptions: [], canSet: true },
+        });
       },
     });
     let librarianSaves = 0;

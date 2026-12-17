@@ -22,6 +22,8 @@ import {
   type AppAgentInstructions,
   type AppAgentToolPolicyStatus,
 } from "@fungi.computer/agar/agents";
+import { approvals } from "@fungi.computer/agar/approvals";
+import type { FullAccessState } from "@fungi.computer/approvals";
 import { capabilityQuery, queryKeys } from "@fungi.computer/agar/query";
 import type { MemberInboxSession } from "@fungi.computer/agar/inbox";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -249,4 +251,37 @@ export function useAgentInstructions(
     },
   });
   return { canUse, read, save };
+}
+
+/** One Agent's Full access: whether it is on, and whether this member may change it. */
+export function useAgentFullAccess(
+  app: AppRoot | null,
+  agentId: string | null,
+) {
+  const client = useQueryClient();
+  const canUse = app?.capabilities.has(approvals) === true;
+  const key = queryKeys.of(app, "agent-full-access", agentId ?? "none");
+  const read = useQuery({
+    ...capabilityQuery(app, approvals, key, (handle) =>
+      agentId === null
+        ? Promise.resolve(null)
+        : handle.getFullAccess({ agentId }),
+    ),
+    enabled: canUse && agentId !== null,
+  });
+  const change = useMutation({
+    mutationFn: (input: { agentId: string; enabled: boolean }) => {
+      if (!app) throw new Error("No App connection");
+      return app.capabilities.require(approvals).setFullAccess(input);
+    },
+    onSuccess: (result, input) => {
+      // A refusal changes nothing; the state stays as the host last read it.
+      if (result.kind === "updated")
+        client.setQueryData<FullAccessState | null>(
+          queryKeys.of(app, "agent-full-access", input.agentId),
+          result.state,
+        );
+    },
+  });
+  return { canUse, read, change };
 }

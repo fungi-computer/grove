@@ -1,5 +1,30 @@
 # @fungi.computer/grove
 
+## 0.39.0
+
+### Minor Changes
+
+- Changes since 0.38.18:
+
+  - feat(grove): say Full access also covers people outside the Team
+  - fix(approvals): required per-capability Full access decision, Oyster
+    human-only
+  - fix(approvals): truthful Full access, audit, human-only methods
+  - feat(approvals): per-Agent Full access on Hub and Oyster
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.45.0
+  - @fungi.computer/approvals@0.6.0
+  - @fungi.computer/agar-browser@0.3.27
+  - @fungi.computer/parakeet@0.22.22
+  - @fungi.computer/session-wire@0.0.46
+  - @fungi.computer/shiitake@0.25.50
+  - @fungi.computer/shiitake-extensions@0.17.50
+  - @fungi.computer/knapsack@0.4.67
+
 ## 0.38.18
 
 ### Patch Changes

@@ -53,6 +53,7 @@ export function createApprovalsFixture() {
     canAnswer: true,
     canSetAutoApprove: true,
   }));
+  const fullAccess = new Set<string>();
   const handle: Approvals = {
     list: () =>
       Promise.resolve({
@@ -85,6 +86,21 @@ export function createApprovalsFixture() {
     },
     setAutoApprove: () =>
       Promise.resolve({ kind: "refused", reason: "not-eligible" }),
+    getFullAccess: ({ agentId }) =>
+      Promise.resolve({
+        agentId,
+        enabled: fullAccess.has(agentId),
+        exceptions: [],
+        canSet: true,
+      }),
+    setFullAccess: ({ agentId, enabled }) => {
+      if (enabled) fullAccess.add(agentId);
+      else fullAccess.delete(agentId);
+      return Promise.resolve({
+        kind: "updated",
+        state: { agentId, enabled, exceptions: [], canSet: true },
+      });
+    },
   };
   fixture.capabilities.provide(approvals, handle);
   return { ...fixture, handle };
