@@ -1,5 +1,21 @@
 # @fungi.computer/grove
 
+## 0.38.18
+
+### Patch Changes
+
+- Changes since 0.38.17:
+
+  - fix(apps): bound git inflation before unfunded admission
+
+- Updated dependencies
+  - @fungi.computer/agar@0.44.4
+  - @fungi.computer/agar-browser@0.3.26
+  - @fungi.computer/parakeet@0.22.21
+  - @fungi.computer/session-wire@0.0.45
+  - @fungi.computer/shiitake@0.25.49
+  - @fungi.computer/shiitake-extensions@0.17.49
+
 ## 0.38.17
 
 ### Patch Changes
