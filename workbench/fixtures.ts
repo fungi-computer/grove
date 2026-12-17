@@ -187,6 +187,7 @@ export type GroveScenario =
   | "conversation-unavailable"
   | "conversation-compacting"
   | "conversation-model-retry"
+  | "conversation-model-failing"
   | "conversation-queued"
   | "conversation-failed"
   | "conversation-restarted"
@@ -508,8 +509,7 @@ function previewSession(
                 attempt: 1,
                 maxAttempts: 3,
                 delayMs: 2_000,
-                errorMessage:
-                  "The model provider is busy. Trying again shortly.",
+                errorMessage: "The model provider is rate limiting us (429).",
                 scheduledAt: Date.now(),
               },
             })
@@ -882,6 +882,61 @@ function previewSession(
           sequence: 5,
           diagnostic: null,
         },
+      ],
+    };
+  }
+  if (scenario === "conversation-model-failing") {
+    // A failed reply, then the wait before the last try. The wait carries the
+    // identity text the owner stores when it has no typed cause.
+    snapshot = {
+      ...snapshot,
+      activity: runningActivity({
+        retry: {
+          attempt: 3,
+          maxAttempts: 3,
+          delayMs: 600_000,
+          errorMessage:
+            "Model request failed. Retry the request. reason_unavailable: run=mule_run_fixture; provider=cloudflare-workers-ai; model=@cf/zai-org/glm-5.3",
+          scheduledAt: Date.now(),
+        },
+      }),
+      progress: null,
+      messages: [
+        ...snapshot.messages,
+        ...[2, 3, 4].map((sequence) => ({
+          id: `failed-try-${String(sequence)}`,
+          sequence,
+          commandId: null,
+          value: {
+            role: "assistant" as const,
+            api: "openai-completions",
+            provider: "cloudflare-workers-ai",
+            model: "@cf/zai-org/glm-5.3",
+            content: [],
+            stopReason: "error" as const,
+            errorMessage:
+              "Model request failed (provider_unavailable). Retry the request.",
+            modelFailure: {
+              provider: "cloudflare-workers-ai",
+              cause: { code: "provider_unavailable" as const },
+            },
+            timestamp: Date.now(),
+            usage: {
+              input: 0,
+              output: 0,
+              cacheRead: 0,
+              cacheWrite: 0,
+              totalTokens: 0,
+              cost: {
+                input: 0,
+                output: 0,
+                cacheRead: 0,
+                cacheWrite: 0,
+                total: 0,
+              },
+            },
+          },
+        })),
       ],
     };
   }

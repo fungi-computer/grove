@@ -1,6 +1,6 @@
 import { Skeleton } from "@fungi.computer/caps/components/skeleton";
+import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
 import { useShowAfter } from "@fungi.computer/caps/lib/show-after";
-import { HeadLoading } from "./head-loading.js";
 
 /**
  * Thirty-two pixel bars, one per row the list will draw. They keep their room
@@ -23,35 +23,21 @@ export function RowsSkeleton({ rows = 5 }: { rows?: number }) {
 }
 
 /**
- * The conversation pane while it is not yet known what it will hold: nothing
- * for 150ms, then a skeleton of the thread and its composer, and one status
- * line only after a second. The same boxes carry the real conversation in.
+ * The conversation pane while it is not yet known what it will hold: Caps'
+ * one muted loading line, in the column and place the empty state or the
+ * conversation takes over, so nothing jumps. It is in the page from the first
+ * frame but stays invisible for 150ms, so a quick open never flashes it.
  */
 export function PaneLoading() {
   const shown = useShowAfter(true);
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col"
+      className="m-auto flex transition-opacity duration-150 motion-reduce:transition-none"
+      style={{ opacity: shown ? 1 : 0 }}
       data-pane-loading
       aria-busy="true"
     >
-      <div
-        aria-hidden="true"
-        className="flex flex-none flex-col gap-2 p-3 transition-opacity duration-150 motion-reduce:transition-none"
-        style={{ opacity: shown ? 1 : 0 }}
-      >
-        <Skeleton className="block h-8 w-2/3 rounded-field" />
-        <Skeleton className="block h-8 w-1/2 self-end rounded-field" />
-        <Skeleton className="block h-8 w-3/5 rounded-field" />
-      </div>
-      <HeadLoading />
-      <div
-        aria-hidden="true"
-        className="mx-2 mb-2 flex-none transition-opacity duration-150 motion-reduce:transition-none"
-        style={{ opacity: shown ? 1 : 0 }}
-      >
-        <Skeleton className="block h-16 w-full rounded-box" />
-      </div>
+      <LoadingState framed={false} message="Opening conversation…" />
     </div>
   );
 }

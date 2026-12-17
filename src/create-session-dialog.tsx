@@ -8,6 +8,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@fungi.computer/caps/components/dialog";
+import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { Button } from "@fungi.computer/caps/components/button";
 import { FormFooter } from "@fungi.computer/caps/components/field";
 import {
@@ -86,10 +87,19 @@ export function CreateSessionDialog({
         </DialogHeader>
         {agents.length === 0 ? (
           <div className="grid gap-sm">
-            <p>No Agent has conversation access yet.</p>
-            {onNewAgent ? (
-              <Button onClick={onNewAgent}>New Agent</Button>
-            ) : null}
+            <EmptyState
+              variant="quiet"
+              headingLevel={3}
+              title="No Agent can hold a conversation yet"
+              description="Create an Agent, or allow an existing one conversation access."
+              actions={
+                onNewAgent ? (
+                  <Button variant="ghost" size="sm" onClick={onNewAgent}>
+                    New Agent
+                  </Button>
+                ) : null
+              }
+            />
             <Button variant="ghost" onClick={onClose}>
               Cancel
             </Button>

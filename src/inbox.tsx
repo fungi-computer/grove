@@ -62,10 +62,7 @@ import { stopAgentTree } from "./stop-all.js";
 import { createWhistle } from "@fungi.computer/whistle";
 import type { RowV1 } from "@fungi.computer/gills";
 import { correlationKey } from "@fungi.computer/cairn";
-import {
-  ShiitakeAvatar,
-  type AgentHeadActivity,
-} from "@fungi.computer/parakeet";
+import { type AgentHeadActivity } from "@fungi.computer/parakeet";
 import {
   sessionQueryOptions,
   sessionViewState,
@@ -114,7 +111,15 @@ import {
   useGroveLayout,
 } from "./grove-layout.js";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
-import { PanelLeftOpen, SquarePen } from "lucide-react";
+import {
+  CreditCard,
+  MessageSquarePlus,
+  PanelLeftOpen,
+  Plus,
+  RotateCw,
+  ShieldCheck,
+  SquarePen,
+} from "lucide-react";
 import { ScrollArea } from "@fungi.computer/caps/components/scroll-area";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { PaneLoading, RowsSkeleton } from "./pane-loading.js";
@@ -704,14 +709,9 @@ function ConnectedInbox({
           });
           clearStartDraft();
         }
-        // With a conversation open the failure is a toast; the empty state
-        // keeps its Retry card.
-        if (
-          cause instanceof ConversationCodeUnavailable ||
-          conversationShown ||
-          startCause === "auto"
-        )
-          reportOpeningFailure(conversationStartFailure(cause));
+        // The failure is told once, as a toast naming its cause. The empty
+        // state stays the ordinary one, whose start row is the retry.
+        reportOpeningFailure(conversationStartFailure(cause));
         return cause instanceof Error
           ? cause.message
           : "Couldn't start the conversation.";
@@ -1588,7 +1588,8 @@ function ConnectedInbox({
     if (starterRefused)
       showConversationToast(connection.ui, {
         variant: "error",
-        message: "Your first Agent couldn't be set up.",
+        message:
+          "Your first Agent couldn't be set up: the Hub returned no Agents for this Team. Check your Team's credit, then try again.",
       });
   }, [starterRefused, connection]);
 
@@ -1616,28 +1617,7 @@ function ConnectedInbox({
   ) : null;
   const inboxFailureInPane = !listVisible && !navOpen;
 
-  const failedStart = startMutation.isError ? startMutation.variables : null;
   const startingAgent = startAgent ?? openAgent;
-  const startFailureNotice =
-    failedStart &&
-    !(startMutation.error instanceof ConversationCodeUnavailable) &&
-    creation !== "session" &&
-    !conversationShown ? (
-      <Alert
-        className="inbox-empty m-auto max-w-[28rem]"
-        tone="error"
-        title="Couldn't start the conversation."
-        description={startMutation.error?.message}
-        action={
-          <Button
-            variant="outline"
-            onClick={() => void startConversation(failedStart.agentId)}
-          >
-            Retry
-          </Button>
-        }
-      />
-    ) : null;
 
   return (
     <main
@@ -2031,108 +2011,113 @@ function ConnectedInbox({
           />
         ) : agents.length === 0 && !error ? (
           <EmptyState
-            className="inbox-empty m-auto max-w-[28rem]"
-            variant="speech"
-            thinking={starterPending}
-            renderVisual={({ speaking, thinking }) => (
-              <ShiitakeAvatar
-                className="h-full w-full"
-                state={{
-                  activity: thinking
-                    ? "thinking"
-                    : speaking
-                      ? "speaking"
-                      : "idle",
-                  expression: "normal",
-                }}
-              />
-            )}
+            className="inbox-empty"
+            variant="list"
             title={
-              canCreateAgent ? "Shiitake isn't ready yet" : "Welcome to Grove"
+              canCreateAgent ? "No Agents yet" : "Grove has no Agent access"
             }
             description={
               canCreateAgent
-                ? "Your first Agent couldn't be set up. Try again, or check your Team's credit."
-                : "Let Grove find your AI helpers, create new ones, and open conversations. Your Team controls this access."
+                ? "Create an Agent to start a conversation."
+                : "Your Team decides whether Grove may list and create Agents."
             }
-            actions={
-              canCreateAgent ? (
-                <>
-                  <Button
-                    loading={starterPending}
-                    onClick={() => {
-                      void directory.refetch();
-                    }}
-                  >
-                    Retry
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => void connection.ui.openTeamBilling()}
-                  >
-                    Open billing
-                  </Button>
-                </>
-              ) : (
-                <Button onClick={requestAgentAccess}>Allow Agent access</Button>
-              )
+            actionList={
+              canCreateAgent
+                ? [
+                    {
+                      label: "Create an Agent",
+                      icon: <Plus />,
+                      onSelect: () => {
+                        openCreation("agent");
+                      },
+                    },
+                    {
+                      label: "Try again",
+                      icon: <RotateCw />,
+                      pending: starterPending,
+                      onSelect: () => {
+                        void directory.refetch();
+                      },
+                    },
+                    {
+                      label: "Open billing",
+                      icon: <CreditCard />,
+                      onSelect: () => {
+                        void connection.ui.openTeamBilling();
+                      },
+                    },
+                  ]
+                : [
+                    {
+                      label: "Allow Agent access",
+                      icon: <ShieldCheck />,
+                      onSelect: requestAgentAccess,
+                    },
+                  ]
             }
           />
         ) : !autoDecided ? (
           // The automatic open or start decides in the effects above. Until
           // they have, the pane is still loading, never an empty state.
           <PaneLoading />
+        ) : inboxFailureInPane && inboxFailureAlert ? (
+          <div className="inbox-empty m-auto w-full max-w-[28rem] p-3">
+            {inboxFailureAlert}
+          </div>
         ) : (
-          (startFailureNotice ??
-          (inboxFailureInPane && inboxFailureAlert ? (
-            <div className="inbox-empty m-auto w-full max-w-[28rem] p-3">
-              {inboxFailureAlert}
-            </div>
-          ) : null) ?? (
-            <EmptyState
-              className="inbox-empty m-auto max-w-[28rem]"
-              variant="panel"
-              title={
-                listed > 0
-                  ? "Pick up a conversation"
-                  : startAgent
-                    ? `Say hello to ${agentLabel(startAgent)}`
-                    : "No conversations yet"
-              }
-              description={
-                listed > 0
-                  ? `${listVisible ? "Choose one from the list" : "Open the conversation list to choose one"}, or ask for something new. A short writing task is a good start.`
-                  : "Ask anything."
-              }
-              actions={
-                <>
-                  {desktop || listed === 0 ? null : (
-                    <Button
-                      variant="outline"
-                      aria-haspopup="dialog"
-                      aria-controls="grove-nav"
-                      aria-expanded={navOpen}
-                      onClick={openNavigationSheet}
-                    >
-                      Agents and conversations
-                    </Button>
-                  )}
-                  {canStart ? (
-                    <Button
-                      variant="outline"
-                      loading={startingAgentId === startAgent.agentId}
-                      disabled={startingAgentId !== null}
-                      onClick={() => void startConversation(startAgent.agentId)}
-                    >
-                      {listed > 0
-                        ? `Ask ${agentLabel(startAgent)} something`
-                        : "Start a conversation"}
-                    </Button>
-                  ) : null}
-                </>
-              }
-            />
-          ))
+          <EmptyState
+            className="inbox-empty"
+            variant="list"
+            title={
+              listed > 0
+                ? "Pick up a conversation"
+                : startAgent
+                  ? `No conversations with ${agentLabel(startAgent)} yet`
+                  : "No conversations yet"
+            }
+            description={
+              listed > 0
+                ? `${listVisible ? "Choose one from the list" : "Open the conversation list to choose one"}, or ask for something new.`
+                : "Ask an Agent for something and the conversation is kept here."
+            }
+            actionList={[
+              ...(canStart
+                ? [
+                    {
+                      label:
+                        listed > 0
+                          ? `Ask ${agentLabel(startAgent)} something`
+                          : "Start a conversation",
+                      icon: <MessageSquarePlus />,
+                      pending: startingAgentId === startAgent.agentId,
+                      disabled: startingAgentId !== null,
+                      onSelect: () => {
+                        void startConversation(startAgent.agentId);
+                      },
+                    },
+                  ]
+                : canCreateAgent
+                  ? [
+                      {
+                        label: "Create an Agent",
+                        icon: <Plus />,
+                        onSelect: () => {
+                          openCreation("agent");
+                        },
+                      },
+                    ]
+                  : []),
+              ...(desktop || listed === 0
+                ? []
+                : [
+                    {
+                      label: "Open the conversation list",
+                      icon: <PanelLeftOpen />,
+                      onSelect: openNavigationSheet,
+                    },
+                  ]),
+            ]}
+          />
         )}
       </section>
       {besideConversation === null ? null : (

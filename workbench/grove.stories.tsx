@@ -801,6 +801,9 @@ export const ConversationCompacting = () => (
 export const ConversationModelRetry = () => (
   <Conversation scenario="conversation-model-retry" sessionId="gardener-0" />
 );
+export const ConversationModelFailing = () => (
+  <Conversation scenario="conversation-model-failing" sessionId="gardener-0" />
+);
 
 export const ConversationRestarted = () => (
   <Conversation scenario="conversation-restarted" sessionId="gardener-0" />

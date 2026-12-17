@@ -1,5 +1,27 @@
 # @fungi.computer/grove
 
+## 0.40.0
+
+### Minor Changes
+
+- Changes since 0.39.2:
+
+  - fix(parakeet): say a model failure once, in plain words
+  - feat(grove): show a failed start once and drop the mascot welcome
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.23.0
+  - @fungi.computer/parakeet@0.23.0
+  - @fungi.computer/shiitake@0.25.52
+  - @fungi.computer/knapsack@0.4.68
+  - @fungi.computer/session-wire@0.0.48
+  - @fungi.computer/shiitake-extensions@0.17.52
+  - @fungi.computer/agar-browser@0.3.28
+
 ## 0.39.2
 
 ### Patch Changes

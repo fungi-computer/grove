@@ -7,6 +7,7 @@ import {
 } from "react";
 import { measureElement, useVirtualizer } from "@tanstack/react-virtual";
 import type { AppAgent } from "@fungi.computer/agar/agents";
+import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Trash2 } from "lucide-react";
 import { ActionRow } from "@fungi.computer/caps/components/action-row";
@@ -293,9 +294,12 @@ export function InboxList({
                 row.loading ? (
                   <RowsSkeleton />
                 ) : (
-                  <p className="m-0 px-2 py-3 text-xs text-(--stipe-fg-muted)">
-                    Conversations you start with Agents appear here.
-                  </p>
+                  <EmptyState
+                    variant="quiet"
+                    headingLevel={3}
+                    title="No conversations"
+                    description="Conversations you start with Agents appear here."
+                  />
                 )
               ) : row.kind === "website" ? (
                 <ActionRow
