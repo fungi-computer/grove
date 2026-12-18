@@ -1622,7 +1622,7 @@ function ConnectedInbox({
   return (
     <main
       ref={appRoot}
-      className="inbox-app grove-shell @container/grove relative flex h-dvh min-h-0 bg-base-200 font-sans text-base-content"
+      className="inbox-app grove-shell @container/grove relative flex h-full min-h-0 bg-base-200 font-sans text-base-content"
       data-inbox-app
       data-conversation={
         !!openConversation || websites.selected !== undefined || issuesShown

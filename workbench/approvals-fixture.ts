@@ -1,10 +1,13 @@
 import { approvals } from "@fungi.computer/agar/approvals";
 import type { ApprovalView, Approvals } from "@fungi.computer/approvals";
-import { createGroveFixture } from "./fixtures.js";
+import { createGroveFixture, type GroveScenario } from "./fixtures.js";
 
 /** Real Grove frame and Inbox transport, with a member-bound approval capability. */
-export function createApprovalsFixture() {
-  const fixture = createGroveFixture("inbox", null, [], "ready");
+export function createApprovalsFixture(
+  scenario: GroveScenario = "inbox",
+  openRequest: Parameters<typeof createGroveFixture>[1] = null,
+) {
+  const fixture = createGroveFixture(scenario, openRequest, [], "ready");
   const now = Date.now();
   const records = [
     ["fern", "Fern", "my-site", "discord"],

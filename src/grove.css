@@ -1,3 +1,8 @@
 @import "@fungi.computer/parakeet/tailwind.css";
 
 @source "./";
+
+/* The page is the App's whole frame; the tabs and the inbox share its height. */
+#inbox-root {
+  height: 100dvh;
+}

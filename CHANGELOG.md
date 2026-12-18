@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.40.1
+
+### Patch Changes
+
+- Changes since 0.40.0:
+
+  - fix(grove): keep the message box above the window's foot
+
 ## 0.40.0
 
 ### Minor Changes

@@ -261,7 +261,7 @@ function Workbench({
         data-theme={theme}
       >
         <div
-          className="min-h-0 flex-1 [&_[data-inbox-app]]:h-full"
+          className="min-h-0 flex-1"
           style={{ contain: "layout" }}
           ref={root}
         />
