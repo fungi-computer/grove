@@ -1,5 +1,42 @@
 # @fungi.computer/grove
 
+## 0.40.2
+
+### Patch Changes
+
+- Changes since 0.40.1:
+
+  - fix(parakeet): keep the whole answer and drop the repeated question label
+  - fix(grove): let turbo prepare nightly workbench output
+  - fix(grove): import the workbench url constructor
+  - fix(parakeet): dock questions in place of the composer
+  - fix(test): observe grove watches within the case budget
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.3.29
+  - @fungi.computer/agar@0.45.2
+  - @fungi.computer/approvals@0.6.1
+  - @fungi.computer/caps@0.23.1
+  - @fungi.computer/gills@0.4.1
+  - @fungi.computer/knapsack@0.4.69
+  - @fungi.computer/maosaico@0.3.2
+  - @fungi.computer/parakeet@0.23.1
+  - @fungi.computer/session-wire@0.0.49
+  - @fungi.computer/shiitake-extensions@0.17.53
+  - @fungi.computer/shiitake@0.25.53
+  - @fungi.computer/sigils@0.3.4
+
 ## 0.40.1
 
 ### Patch Changes
