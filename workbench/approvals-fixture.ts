@@ -29,6 +29,7 @@ export function createApprovalsFixture(
         title: `Publish ${site}`,
         source: { kind: "channel", provider: source },
         subject: {
+          origin: "app",
           displayName,
           operationLabel: `Publish ${site}`,
         },
