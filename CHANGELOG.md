@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.41.9
+
+### Patch Changes
+
+- Changes since 0.41.8:
+
+  - fix(journey): answer live setup questions before waiting for reply
+
 ## 0.41.8
 
 ### Patch Changes

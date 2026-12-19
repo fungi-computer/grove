@@ -143,6 +143,24 @@ export function parkedAnswerSession(base: Session): Session {
     sessionId: "gardener-1",
     extensions: slots(false),
     activity: live ? running : idleActivity,
+    terminals: live ? [] : [{ commandId: "setup", outcome: "completed" }],
+    attention: [
+      {
+        id: "waiting-goal",
+        extensionId: "botanical-session-goal",
+        kind: "goal-waiting",
+        summary: "Waiting for the setup answer",
+        since: 1,
+        inbox: false,
+      },
+      {
+        id: "ask-1",
+        extensionId: "botanical-session-question",
+        kind: "question",
+        summary: question.question,
+        since: 1,
+      },
+    ],
     messages: [
       {
         id: "setup-user",
@@ -164,10 +182,18 @@ export function parkedAnswerSession(base: Session): Session {
         : [{ ...result("park-result", 3, "setup-tool"), commandId: "setup" }]),
     ],
   });
-  const replyMessages: SessionMessage[] = [];
   const watchers = new Set<(frame: SessionFrame) => void>();
   const push = (frame: SessionFrame) => {
-    if (frame.kind === "update") replyMessages.push(...frame.messages);
+    if (frame.kind === "update")
+      snapshot = {
+        ...snapshot,
+        messages: [...snapshot.messages, ...frame.messages],
+        terminals: [...snapshot.terminals, ...frame.terminals],
+        pending: frame.pending,
+        activity: frame.activity,
+        extensions: frame.extensions,
+        attention: frame.attention,
+      };
     for (const receive of watchers) receive(frame);
   };
   let answered = false;
@@ -243,7 +269,7 @@ export function parkedAnswerSession(base: Session): Session {
   ];
   let step = 0;
   Reflect.set(globalThis, "parkedAnswer", {
-    reply: () => replyMessages,
+    read: () => snapshot,
     step: () => {
       if (!answered) throw new Error("Answer the card first");
       if (step >= frames.length) return false;
@@ -274,7 +300,7 @@ export function parkedAnswerSession(base: Session): Session {
           });
         answered = true;
         const messages: SessionMessage[] = live
-          ? []
+          ? [result("answer-result", 3, "setup-tool")]
           : [
               {
                 id: "answer-user",
@@ -291,11 +317,6 @@ export function parkedAnswerSession(base: Session): Session {
                 },
               },
             ];
-        snapshot = {
-          ...snapshot,
-          extensions: slots(true),
-          messages: [...snapshot.messages, ...messages],
-        };
         push(update(messages));
         return Promise.resolve({ type: "done" });
       },
