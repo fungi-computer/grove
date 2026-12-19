@@ -1,3 +1,4 @@
+import { parkedAnswerSession } from "./parked-answer.fixture.js";
 import { useMemo, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GroveApp } from "../src/grove-app.js";
@@ -65,5 +66,42 @@ export function Standalone() {
     <div data-question-window className="fixed inset-0 min-h-0">
       <QuestionCardFixture />
     </div>
+  );
+}
+
+/** The real Grove conversation owner, with a parked question and its follow-up event feed. */
+export function ParkedAnswer() {
+  const [query] = useState(() => new QueryClient());
+  const [fixture] = useState(() =>
+    createApprovalsFixture("inbox", {
+      kind: "navigate",
+      requestId: "parked-answer",
+      params: [
+        { key: "agent", value: "gardener" },
+        { key: "session", value: "gardener-1" },
+      ],
+    }),
+  );
+  const services = useMemo(
+    () => ({
+      ...fixture.services,
+      createClient: (
+        options: Parameters<typeof fixture.services.createClient>[0],
+      ) => {
+        const client = fixture.services.createClient(options);
+        return {
+          ...client,
+          session: (id: string) => parkedAnswerSession(client.session(id)),
+        };
+      },
+    }),
+    [fixture],
+  );
+  return (
+    <QueryClientProvider client={query}>
+      <div className="fixed inset-0 min-h-0">
+        <GroveApp connection={fixture.connection} services={services} />
+      </div>
+    </QueryClientProvider>
   );
 }

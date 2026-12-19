@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.41.8
+
+### Patch Changes
+
+- Changes since 0.41.7:
+
+  - fix(journey): verify the displayed reply after parked answers
+
 ## 0.41.7
 
 ### Patch Changes

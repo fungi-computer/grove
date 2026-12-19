@@ -178,6 +178,7 @@ export function Conversation({
       ref={pane}
       className="inbox-conversation min-h-0 min-w-0 flex-1"
       data-inbox-conversation
+      data-grove-session-id={open.sessionId}
       aria-busy={opening}
       aria-label={label}
     >
