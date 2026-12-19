@@ -1,5 +1,24 @@
 # @fungi.computer/grove
 
+## 0.41.4
+
+### Patch Changes
+
+- Changes since 0.41.3:
+
+  - fix(deployment): answer a parked setup question from Grove's card
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.3.38
+  - @fungi.computer/agar@0.45.11
+  - @fungi.computer/parakeet@0.24.4
+  - @fungi.computer/session-wire@0.0.60
+  - @fungi.computer/shiitake@0.26.4
+  - @fungi.computer/approvals@0.6.5
+  - @fungi.computer/shiitake-extensions@0.17.64
+  - @fungi.computer/knapsack@0.4.74
+
 ## 0.41.3
 
 ### Patch Changes
