@@ -250,8 +250,8 @@ packages:
     resolution: {integrity: sha512-Dv2TMWBshJ+tF6ahs2Sy5bh4Iabsd4GAQqVvE9XZmYmnoaVbpS2QKIKE/HRacc7bTtbjEEvP+laGzHvHlf1CiQ==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/token-providers@3.1193.0':
-    resolution: {integrity: sha512-xjuJcr0OiV1GXtFFLB595VEYqtyFGwU/oSfJVXyKYYGRZd3rpnw+yj5NOl6JdfJFq0eOvPu3TdDnzC75Qn3L8w==}
+  '@aws-sdk/token-providers@3.1194.0':
+    resolution: {integrity: sha512-Ic9ioN5UamzY7EfT8tK5RnVfKYFDcYcE0ttMZ6Y9CqYOKZGA+993d+8J34tVEEfqK2Ag7uFpkfTnlYp8UnsGmQ==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/types@3.975.2':
@@ -3142,8 +3142,8 @@ packages:
     resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==}
     hasBin: true
 
-  lru-cache@11.6.1:
-    resolution: {integrity: sha512-Y8aY6rCY5PVtk+OPDvsxeyA4nqVFMi/QvTGcjZZFRolbLa0KO4VpSnSF/Ioi3Ew4JjLUXhCYNiStIZYgyOmFSQ==}
+  lru-cache@11.6.2:
+    resolution: {integrity: sha512-dc+TJW5SVJQK/tHLKO5WjtqdXQi0VJkBrBHAqC14pcPGlVO1XT5XXv7YhXJfJD+vz6ZLtALz4DHgoj7CfSkLBw==}
     engines: {node: 20 || >=22}
 
   lru-cache@5.1.1:
@@ -4560,7 +4560,7 @@ snapshots:
     dependencies:
       '@aws-sdk/core': 3.982.2
       '@aws-sdk/nested-clients': 3.998.10
-      '@aws-sdk/token-providers': 3.1193.0
+      '@aws-sdk/token-providers': 3.1194.0
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
@@ -4626,7 +4626,7 @@ snapshots:
       '@smithy/types': 4.21.0
       tslib: 2.9.1
 
-  '@aws-sdk/token-providers@3.1193.0':
+  '@aws-sdk/token-providers@3.1194.0':
     dependencies:
       '@aws-sdk/core': 3.982.2
       '@aws-sdk/nested-clients': 3.998.10
@@ -7543,7 +7543,7 @@ snapshots:
       decimal.js: 10.6.0
       html-encoding-sniffer: 6.0.0
       is-potential-custom-element-name: 1.0.1
-      lru-cache: 11.6.1
+      lru-cache: 11.6.2
       parse5: 8.1.1
       saxes: 6.0.0
       symbol-tree: 3.2.4
@@ -7751,7 +7751,7 @@ snapshots:
     dependencies:
       js-tokens: 4.0.0
 
-  lru-cache@11.6.1: {}
+  lru-cache@11.6.2: {}
 
   lru-cache@5.1.1:
     dependencies:
