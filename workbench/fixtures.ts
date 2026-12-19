@@ -1950,15 +1950,24 @@ export function createGroveFixture(
                 ]),
               );
             return Promise.resolve(
-              Response.json([
-                {
+              Response.json(
+                [
+                  ["openai/gpt-4.1", "GPT-4.1"],
+                  ["openai/gpt-4o", "GPT-4o"],
+                  ["openai/gpt-5.4", "GPT-5.4"],
+                  ["openai/gpt-5.5", "GPT-5.5"],
+                  ["openai/gpt-5.6-sol", "GPT-5.6 Sol"],
+                  ["openai/gpt-6-luna", "GPT-6 Luna"],
+                  ["openai/gpt-6.1-sol", "GPT-6.1 Sol"],
+                  ["openai/gpt-6.2-astra", "GPT-6.2 Astra"],
+                ].map(([id, name]) => ({
                   providerId: "@fungi",
                   providerName: "Fungi",
-                  id: "openai/gpt-6-luna",
-                  name: "GPT-6 Luna",
+                  id,
+                  name,
                   reasoning: ["low", "high"],
-                },
-              ]),
+                })),
+              ),
             );
           },
           close: () => Promise.resolve(),
