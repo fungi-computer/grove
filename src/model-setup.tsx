@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyRound, PanelLeftOpen } from "lucide-react";
 import type { AppRoot } from "@fungi.computer/agar";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
-import { openModelSetup } from "./open-model-setup.js";
+import { connectModelLabel, openModelSetup } from "./open-model-setup.js";
 
 /** The first conversation's prerequisite, and the real way to meet it. */
 export function ModelSetup({
@@ -32,7 +32,7 @@ export function ModelSetup({
       description="Agents need a model to reply. Connect Cloudflare Workers AI, or add a key from your own model provider."
       actionList={[
         {
-          label: "Add a model key",
+          label: connectModelLabel,
           icon: <KeyRound />,
           pending: opening,
           onSelect: () => void open(),
