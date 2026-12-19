@@ -1,5 +1,21 @@
 # @fungi.computer/grove
 
+## 0.40.8
+
+### Patch Changes
+
+- Changes since 0.40.7:
+
+  - fix(hub): stage redaction when creating each agent
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/parakeet@0.23.7
+  - @fungi.computer/session-wire@0.0.55
+  - @fungi.computer/shiitake@0.25.59
+  - @fungi.computer/shiitake-extensions@0.17.59
+
 ## 0.40.7
 
 ### Patch Changes
