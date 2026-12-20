@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { messageAuthor } from "@fungi.computer/agar/agents";
+import { messageDisplayAuthor } from "@fungi.computer/agar/agents";
 import { Button } from "@fungi.computer/caps/components/button";
 import {
   Dialog,
@@ -146,7 +146,7 @@ export function WebsiteConversation({
       {session ? (
         <div className="min-h-0 flex-1">
           <Parakeet
-            authorOf={messageAuthor}
+            authorOf={messageDisplayAuthor}
             disambiguateAuthors
             key={`${selected.bindingId}:${conversation.sessionId}`}
             session={session}
