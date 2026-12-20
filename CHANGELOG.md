@@ -1,5 +1,17 @@
 # @fungi.computer/grove
 
+## 0.41.16
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.46.2
+  - @fungi.computer/agar-browser@0.3.45
+  - @fungi.computer/parakeet@0.24.12
+  - @fungi.computer/session-wire@0.0.68
+  - @fungi.computer/shiitake@0.26.12
+  - @fungi.computer/shiitake-extensions@0.17.73
+
 ## 0.41.15
 
 ### Patch Changes
