@@ -1,5 +1,15 @@
 # @fungi.computer/grove
 
+## 0.41.11
+
+### Patch Changes
+
+- Changes since 0.41.10:
+
+  - fix(apps): refresh files on completion and keep narrow inbox titles visible
+  - fix(grove): fit unavailable messages in compact inbox rows
+  - fix(apps): stabilize Shed terminals and Grove inbox rows
+
 ## 0.41.10
 
 ### Patch Changes

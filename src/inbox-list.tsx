@@ -213,7 +213,7 @@ export function InboxList({
     count: rows.length,
     getScrollElement: () => viewport.current,
     getItemKey,
-    estimateSize: (index) => (rows[index]?.kind === "heading" ? 24 : 44),
+    estimateSize: (index) => (rows[index]?.kind === "heading" ? 24 : 32),
     // A collapsed rail or phone sheet has no layout. Keep its measured rows
     // instead of caching zero heights for rows that cannot be remeasured.
     measureElement: (element, entry, instance) => {
@@ -273,7 +273,7 @@ export function InboxList({
                     ? "Unavailable"
                     : undefined
               }
-              className={row.kind === "heading" ? "inbox-shelf" : undefined}
+              className={row.kind === "heading" ? "inbox-shelf" : "inbox-item"}
               style={{
                 position: "absolute",
                 top: 0,
@@ -305,7 +305,7 @@ export function InboxList({
                 <ActionRow
                   appearance="plain"
                   density="compact"
-                  className={`inbox-row${selectedWebsite?.bindingId === row.website.bindingId && selectedWebsite.conversation.sessionId === row.website.conversation.sessionId ? " is-selected bg-base-300" : ""}`}
+                  className={`inbox-row inbox-website-row${selectedWebsite?.bindingId === row.website.bindingId && selectedWebsite.conversation.sessionId === row.website.conversation.sessionId ? " is-selected bg-base-300" : ""}`}
                   data-testid="inbox-website-row"
                   label={row.website.conversation.label || "Website visitor"}
                   description={
@@ -403,7 +403,7 @@ function SessionRow({
   const errored = session.state === "errored";
   // Live state is a quiet bead; the label lives in the row's accessible name.
   const activity = (
-    <span className="inbox-row-activity inline-grid shrink-0 grid-cols-[1rem_7ch] items-center gap-1.5 text-[0.6875rem]">
+    <span className="inbox-row-activity inline-grid min-w-0 grid-cols-[1rem_minmax(0,7ch)] items-center gap-1.5 text-[0.6875rem]">
       <span className="inbox-row-status flex items-center justify-center">
         {pending || inPlay || errored ? (
           <span className="sr-only">
@@ -448,13 +448,13 @@ function SessionRow({
     </span>
   );
   return (
-    <div className="relative group">
+    <div className="inbox-session group flex min-w-0 items-center">
       <ActionRow
         aria-current={selected ? "page" : undefined}
         aria-label={`${session.title || "New conversation"} — ${agentLabel(agent)}${attention ? " — Finished since your last visit" : ""}${awaitingApproval ? " — Waiting for your approval" : ""}${session.ready ? " — Ready" : inPlay || errored ? ` — ${inboxStatusCopy[session.state]}` : ""}`}
         aria-busy={pending || undefined}
         appearance="plain"
-        className={`inbox-row pr-9${selected ? " is-selected bg-base-300" : ""}`}
+        className={`inbox-row min-w-0 flex-1${selected ? " is-selected bg-base-300" : ""}`}
         data-attention={attention ? "true" : "false"}
         data-pending={pending ? "true" : "false"}
         data-session-id={session.sessionId}
@@ -474,7 +474,7 @@ function SessionRow({
           icon={<Trash2 />}
           iconSize="sm"
           size="sm"
-          className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 @max-[899px]/grove:opacity-100"
+          className="shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 @max-[899px]/grove:opacity-100"
           disabled={inPlay || deleting}
           onClick={onDelete}
         />
@@ -492,21 +492,21 @@ function UnavailableSessionRow({
 }): React.JSX.Element {
   return (
     <div
-      className="inbox-row is-unavailable flex min-h-11 w-full items-center gap-2 rounded-field border-(length:--border) border-transparent px-2 py-1 pr-9 text-left text-base-content"
+      className="inbox-row is-unavailable flex w-full items-center gap-2 rounded-field border-(length:--border) border-transparent px-2 text-left text-base-content"
       data-session-id={row.sessionId}
       data-testid="inbox-unavailable-row"
       role="group"
     >
       <span className="inbox-row-copy flex min-w-0 flex-1 flex-col">
-        <strong className="truncate text-sm font-medium">
+        <strong className="truncate text-xs leading-4 font-medium">
           Conversation unavailable
         </strong>
-        <small className="truncate text-xs text-(--stipe-fg-muted)">
+        <small className="truncate text-[0.6875rem] leading-3 text-(--stipe-fg-muted)">
           {agentLabel(agent)} <span aria-hidden="true">·</span> This saved
           conversation could not be read.
         </small>
       </span>
-      <span className="inbox-row-activity inline-grid shrink-0 grid-cols-[1rem_7ch] items-center gap-1.5 text-[0.6875rem]">
+      <span className="inbox-row-activity flex shrink-0 items-center text-[0.6875rem]">
         <span className="inbox-row-status flex items-center justify-center">
           <Status
             size="compact"
