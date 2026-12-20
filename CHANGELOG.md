@@ -1,5 +1,51 @@
 # @fungi.computer/grove
 
+## 0.42.0
+
+### Minor Changes
+
+- Changes since 0.41.16:
+
+  - fix(shiitake): complete model scores and packed picker contracts
+  - feat(parakeet): show cost and smarts marks and sort the model picker
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.3.46
+  - @fungi.computer/agar@0.46.3
+  - @fungi.computer/approvals@0.6.8
+  - @fungi.computer/cairn@0.1.2
+  - @fungi.computer/caps@0.24.1
+  - @fungi.computer/gills@0.4.2
+  - @fungi.computer/knapsack@0.4.78
+  - @fungi.computer/maosaico@0.3.3
+  - @fungi.computer/parakeet@0.25.0
+  - @fungi.computer/session-wire@0.0.69
+  - @fungi.computer/shiitake-extensions@0.17.74
+  - @fungi.computer/shiitake@0.27.0
+  - @fungi.computer/sigils@0.4.1
+  - @fungi.computer/sprite-zdog@0.3.5
+  - @fungi.computer/sprite@0.2.5
+  - @fungi.computer/stipe@0.1.4
+  - @fungi.computer/whistle@0.5.0
+
 ## 0.41.16
 
 ### Patch Changes
