@@ -577,7 +577,9 @@ function previewSession(
             ...first,
             id: "preview-second-operator",
             sequence: 4,
-            meta: { author: { id: "user_ada_two", name: "Ada" } },
+            meta: {
+              author: { kind: "member", id: "user_ada_two", name: "Ada" },
+            },
             value: {
               ...reply,
               api: "operator",
@@ -1374,10 +1376,11 @@ function previewSession(
           sequence,
           commandId: workId,
           requestId: input.requestId,
-          // A prompt stored with the old Hub stamp: the author's name is the
-          // member's user id. A solo chat must never show it.
+          // A prompt whose author's name is the member's user id. A solo chat
+          // must never show it.
           meta: authorMeta({
-            id: `member:${staleAuthorId}`,
+            kind: "member",
+            id: staleAuthorId,
             name: staleAuthorId,
           }),
           value: { role: "user", content: input.text, timestamp: Date.now() },

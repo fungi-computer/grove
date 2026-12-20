@@ -1,5 +1,25 @@
 # @fungi.computer/grove
 
+## 0.42.4
+
+### Patch Changes
+
+- Changes since 0.42.3:
+
+  - fix(hub): type every Session author so setup completes for the signed-in
+    member
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.46.6
+  - @fungi.computer/session-wire@0.0.72
+  - @fungi.computer/shiitake@0.27.3
+  - @fungi.computer/agar-browser@0.3.49
+  - @fungi.computer/parakeet@0.25.4
+  - @fungi.computer/shiitake-extensions@0.17.77
+  - @fungi.computer/knapsack@0.4.80
+
 ## 0.42.3
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 import type { ModelPreference } from "@fungi.computer/session-wire/model-preference";
 import almanacClient from "@fungi.computer/shiitake-extensions/almanac/client";
-import { messageAuthor } from "@fungi.computer/agar/agents";
+import { messageDisplayAuthor } from "@fungi.computer/agar/agents";
 import goalClient from "@fungi.computer/shiitake-extensions/goal/client";
 import loopClient from "@fungi.computer/shiitake-extensions/loop/client";
 import planClient from "@fungi.computer/shiitake-extensions/plan/client";
@@ -314,7 +314,7 @@ export function ParakeetConversation({
       session={session}
       draftIdentity={draftIdentity}
       clients={sessionClients}
-      authorOf={messageAuthor}
+      authorOf={messageDisplayAuthor}
       onToast={onToast}
     >
       <ComposeDraft
