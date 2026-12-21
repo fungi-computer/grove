@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createSessionClient } from "@fungi.computer/session-wire";
+import { decodeClientSessionCommandRequest } from "@fungi.computer/session-wire/client-boundary";
 import { eventSourceFor } from "@fungi.computer/parakeet/conversation-opening";
 import type {
   Session,
@@ -39,19 +40,25 @@ const input = z.object({
 });
 
 /** A Hub Session's question projection and event feed, through Grove's ordinary client. */
-export function parkedAnswerSession(base: Session): Session {
+export function parkedAnswerSession(
+  base: Session,
+  setup?: Readonly<{ sessionId: string; prompts: () => number }>,
+): Session {
+  const sessionId = setup?.sessionId ?? "gardener-1";
   const hub = new URLSearchParams(globalThis.location.search).get("hub");
   if (hub)
     return createSessionClient({
       baseUrl: hub,
       eventSource: eventSourceFor(globalThis.fetch),
-    }).session("gardener-1");
-  const live = new URLSearchParams(globalThis.location.search).has("live");
+    }).session(sessionId);
+  const live =
+    setup !== undefined ||
+    new URLSearchParams(globalThis.location.search).has("live");
   const longReply = new URLSearchParams(globalThis.location.search).has(
     "longReply",
   );
   const phased = new URLSearchParams(globalThis.location.search).has("phased");
-  const commandId = live ? "setup" : "answer-command";
+  let commandId = live ? "setup" : "answer-command";
   const assistant = (
     id: string,
     sequence: number,
@@ -138,9 +145,9 @@ export function parkedAnswerSession(base: Session): Session {
       timestamp: sequence,
     },
   });
-  const running = runningActivity({ queue: { state: "running", commandId } });
+  let running = runningActivity({ queue: { state: "running", commandId } });
   let snapshot = sessionSnapshot({
-    sessionId: "gardener-1",
+    sessionId,
     extensions: slots(false),
     activity: live ? running : idleActivity,
     terminals: live ? [] : [{ commandId: "setup", outcome: "completed" }],
@@ -182,6 +189,19 @@ export function parkedAnswerSession(base: Session): Session {
         : [{ ...result("park-result", 3, "setup-tool"), commandId: "setup" }]),
     ],
   });
+  const questionAttention = snapshot.attention;
+  if (setup) snapshot = sessionSnapshot({ sessionId, activity: idleActivity });
+  let activated = setup === undefined;
+  let decisionPending = false;
+  let releaseDecision: (() => void) | undefined;
+  const gateDecision =
+    setup !== undefined &&
+    new URLSearchParams(globalThis.location.search).has("gateDecision");
+  const decisionAcknowledgment = gateDecision
+    ? new Promise<void>((resolve) => {
+        releaseDecision = resolve;
+      })
+    : Promise.resolve();
   const watchers = new Set<(frame: SessionFrame) => void>();
   const push = (frame: SessionFrame) => {
     if (frame.kind === "update")
@@ -221,68 +241,83 @@ export function parkedAnswerSession(base: Session): Session {
     });
   const preamble = "I'll tailor Fungi to how you want to use it.";
   const final = "Your workspace is ready. Let's explore together.";
-  const finalMessage = assistant("final", 1000, final);
-  if (phased)
-    finalMessage.value.content = [
-      {
-        type: "text",
-        text: "A private draft before the final answer.",
-        textSignature: JSON.stringify({
-          v: 1,
-          id: "final",
-          phase: "commentary",
-        }),
-      },
-      {
-        type: "text",
-        text: "**Your workspace is ready.** Let's explore together.",
-        textSignature: JSON.stringify({
-          v: 1,
-          id: "final",
-          phase: "final_answer",
-        }),
-      },
+  const followUpFrames = () => {
+    const finalMessage = assistant("final", 1000, final);
+    if (phased)
+      finalMessage.value.content = [
+        {
+          type: "text",
+          text: "A private draft before the final answer.",
+          textSignature: JSON.stringify({
+            v: 1,
+            id: "final",
+            phase: "commentary",
+          }),
+        },
+        {
+          type: "text",
+          text: "**Your workspace is ready.** Let's explore together.",
+          textSignature: JSON.stringify({
+            v: 1,
+            id: "final",
+            phase: "final_answer",
+          }),
+        },
+      ];
+    return [
+      progress("preamble", preamble),
+      update([assistant("preamble", 5, preamble, true)]),
+      update([
+        result("follow-result", 6, "preamble-tool"),
+        ...(longReply
+          ? Array.from({ length: 40 }, (_, index) => [
+              assistant(
+                `detail-${String(index)}`,
+                10 + index * 2,
+                `Completed check ${String(index + 1)} and continued preparing your workspace.`,
+                true,
+              ),
+              result(
+                `result-${String(index)}`,
+                11 + index * 2,
+                `detail-${String(index)}-tool`,
+              ),
+            ]).flat()
+          : []),
+      ]),
+      progress("final", final),
+      update([finalMessage], true),
     ];
-  const frames = [
-    progress("preamble", preamble),
-    update([assistant("preamble", 5, preamble, true)]),
-    update([
-      result("follow-result", 6, "preamble-tool"),
-      ...(longReply
-        ? Array.from({ length: 40 }, (_, index) => [
-            assistant(
-              `detail-${String(index)}`,
-              10 + index * 2,
-              `Completed check ${String(index + 1)} and continued preparing your workspace.`,
-              true,
-            ),
-            result(
-              `result-${String(index)}`,
-              11 + index * 2,
-              `detail-${String(index)}-tool`,
-            ),
-          ]).flat()
-        : []),
-    ]),
-    progress("final", final),
-    update([finalMessage], true),
-  ];
+  };
+  let frames: SessionFrame[] | undefined;
   let step = 0;
   Reflect.set(globalThis, "parkedAnswer", {
     read: () => snapshot,
     step: () => {
       if (!answered) throw new Error("Answer the card first");
-      if (step >= frames.length) return false;
-      const frame = frames[step++];
+      const pending = (frames ??= followUpFrames());
+      if (step >= pending.length) return false;
+      const frame = pending[step++];
       push(frame);
       return true;
     },
   });
+  if (setup)
+    Reflect.set(globalThis, "setupQuestionFixture", {
+      read: () => snapshot,
+      prompts: setup.prompts,
+      decisionPending: () => decisionPending,
+      releaseDecision: () => {
+        if (!releaseDecision)
+          throw new Error("Decision gate was not requested");
+        releaseDecision();
+      },
+    });
   const logicalSession: Session = {
     ...base,
     read: () => Promise.resolve(snapshot),
     extension: () => ({
-      call: (_command, args) => {
+      call: async (_command, args) => {
         const parsed = input.parse(args);
         if (parsed.stage !== "decision")
           return Promise.resolve({
@@ -298,6 +333,9 @@ export function parkedAnswerSession(base: Session): Session {
             },
             next: { arguments: { stage: "decision" }, answer: "answer" },
           });
+        decisionPending = true;
+        await decisionAcknowledgment;
+        decisionPending = false;
         answered = true;
         const messages: SessionMessage[] = live
           ? [result("answer-result", 3, "setup-tool")]
@@ -318,6 +356,7 @@ export function parkedAnswerSession(base: Session): Session {
               },
             ];
         push(update(messages));
+        if (setup) for (const frame of followUpFrames()) push(frame);
         return Promise.resolve({ type: "done" });
       },
     }),
@@ -358,6 +397,54 @@ export function parkedAnswerSession(base: Session): Session {
         headers: { "content-type": "text/event-stream" },
       });
     }
+    if (path.endsWith("/command")) {
+      const decoded = decodeClientSessionCommandRequest(await request.json());
+      if (decoded._tag === "Failure")
+        throw new Error("Invalid fixture Session command");
+      const command = decoded.success.command;
+      if (setup && command.type === "prompt" && command.text === "Set me up") {
+        const accepted = await base.command(command);
+        if (!activated) {
+          const admitted = await base.read();
+          const user = admitted.messages.find(
+            (message) =>
+              message.commandId === accepted.commandId &&
+              message.value.role === "user",
+          );
+          if (!user)
+            throw new Error("Accepted setup prompt has no native user message");
+          activated = true;
+          commandId = accepted.commandId;
+          running = runningActivity({ queue: { state: "running", commandId } });
+          push(
+            sessionFrame({
+              kind: "update",
+              delivery: "live",
+              cursor: null,
+              pending: { total: 0, prompts: [], hasMore: false },
+              terminals: [],
+              messages: [
+                user,
+                assistant(
+                  "setup",
+                  user.sequence + 1,
+                  "First I would like to know what brings you here.",
+                  true,
+                ),
+              ],
+              extensions: slots(false),
+              activity: running,
+              attention: questionAttention,
+            }),
+          );
+        }
+        return Response.json(accepted);
+      }
+      const reply = await base.command(command);
+      return reply === undefined
+        ? new Response(null, { status: 204 })
+        : Response.json(reply);
+    }
     if (path.endsWith("/model-preference"))
       return Response.json(await base.modelPreference.read());
     if (path.endsWith("/pending/latest"))
@@ -374,7 +461,7 @@ export function parkedAnswerSession(base: Session): Session {
           : base.extension(extensionId);
       return Response.json(await extension.call(command, args));
     }
-    if (path.endsWith("/sessions/gardener-1"))
+    if (path.endsWith(`/sessions/${sessionId}`))
       return Response.json(await logicalSession.read());
     throw new Error(`Unexpected fixture request: ${request.method} ${path}`);
   };
@@ -383,5 +470,5 @@ export function parkedAnswerSession(base: Session): Session {
     fetch: fetcher,
     eventSource: eventSourceFor(fetcher),
   });
-  return client.session("gardener-1");
+  return client.session(sessionId);
 }

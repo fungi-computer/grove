@@ -1,5 +1,21 @@
 # @fungi.computer/grove
 
+## 0.42.12
+
+### Patch Changes
+
+- Changes since 0.42.11:
+
+  - fix(deployment): observe completed setup answers atomically
+
+- @fungi.computer/agar@0.46.9
+  - @fungi.computer/parakeet@0.25.11
+  - @fungi.computer/agar-browser@0.3.52
+  - @fungi.computer/session-wire@0.0.75
+  - @fungi.computer/shiitake@0.27.6
+  - @fungi.computer/knapsack@0.4.82
+  - @fungi.computer/shiitake-extensions@0.17.82
+
 ## 0.42.11
 
 ### Patch Changes
