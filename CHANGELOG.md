@@ -1,5 +1,17 @@
 # @fungi.computer/grove
 
+## 0.42.9
+
+### Patch Changes
+
+- Changes since 0.42.8:
+
+  - fix(grove): keep conversation rows steady during inbox refreshes
+
+- Updated dependencies
+  - @fungi.computer/caps@0.25.1
+  - @fungi.computer/parakeet@0.25.8
+
 ## 0.42.8
 
 ### Patch Changes

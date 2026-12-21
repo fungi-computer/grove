@@ -51,7 +51,6 @@ function flatten(
   showEmptyState: boolean,
 ): Row[] {
   const rows: Row[] = [];
-  if (loading) rows.push({ kind: "hint", key: "loading", loading: true });
   const live = listedInboxRows(view);
   const byKey = new Map(
     live.map((row) => [sessionKey(row.agentId, row.sessionId), row]),
@@ -103,8 +102,8 @@ function flatten(
         website,
       });
   }
-  if (rows.length === 0 && !failed && showEmptyState)
-    rows.push({ kind: "hint", key: "empty", loading: false });
+  if (rows.length === 0 && !failed && (loading || showEmptyState))
+    rows.push({ kind: "hint", key: loading ? "loading" : "empty", loading });
   return rows;
 }
 
@@ -201,10 +200,25 @@ export function InboxList({
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [viewport]);
+  // Refresh status describes the transport, not missing rows. Once this list
+  // has an owner result (even empty), keep that presentation during refreshes.
+  const [loaded, setLoaded] = useState(false);
   const rows = useMemo(
-    () => flatten(view, placements, websites, loading, failed, showEmptyState),
-    [view, placements, websites, loading, failed, showEmptyState],
+    () =>
+      flatten(
+        view,
+        placements,
+        websites,
+        loading && !loaded,
+        failed,
+        showEmptyState,
+      ),
+    [view, placements, websites, loading, loaded, failed, showEmptyState],
   );
+  useEffect(() => {
+    if ((!loading && !failed) || rows.some((row) => row.kind !== "hint"))
+      setLoaded(true);
+  }, [loading, failed, rows]);
   const getItemKey = useCallback(
     (index: number) => rows[index]?.key ?? index,
     [rows],
