@@ -1,3 +1,4 @@
+import { GroveViews } from "./grove-views.js";
 import { createContext, useCallback, useContext, type ReactNode } from "react";
 import {
   createMemoryHistory,
@@ -70,7 +71,11 @@ export function useInboxNavigation(
     shouldThrow: false,
   });
   const canGoBack = useCanGoBack();
+  const views = useContext(GroveViews);
   useHostNavigation(host, {
+    views: views?.items.length ? views.items : undefined,
+    view: views?.items.length ? views.value : undefined,
+    onView: views?.select,
     canGoBack,
     canGoForward: false,
     onForward: () => false,

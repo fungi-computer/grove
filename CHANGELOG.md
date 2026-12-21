@@ -1,5 +1,21 @@
 # @fungi.computer/grove
 
+## 0.42.11
+
+### Patch Changes
+
+- Changes since 0.42.10:
+
+  - fix(grove): publish views in the window header
+
+- Updated dependencies
+  - @fungi.computer/agar@0.46.8
+  - @fungi.computer/agar-browser@0.3.51
+  - @fungi.computer/parakeet@0.25.10
+  - @fungi.computer/session-wire@0.0.74
+  - @fungi.computer/shiitake@0.27.5
+  - @fungi.computer/shiitake-extensions@0.17.81
+
 ## 0.42.10
 
 ### Patch Changes

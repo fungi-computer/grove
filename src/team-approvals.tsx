@@ -102,10 +102,6 @@ export function TeamApprovals({
       aria-label="Team approvals"
       className="@container min-h-0 flex-1 overflow-y-auto p-3"
     >
-      <h1 className="text-lg font-semibold">Approvals</h1>
-      <p className="mb-4 text-sm text-dim">
-        Pending requests outside your Inbox. Review the action before answering.
-      </p>
       <div className="overflow-hidden rounded-field border border-base-300">
         <div
           aria-hidden="true"
