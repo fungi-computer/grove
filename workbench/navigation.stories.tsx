@@ -5,6 +5,7 @@ import { createQueryClient } from "@fungi.computer/agar/query";
 import { GroveApp } from "../src/grove-app.js";
 import { createGroveFixture, type GroveScenario } from "./fixtures.js";
 import { useWorkbenchStatusBar } from "./status-bar.fixture.js";
+import { useWorkbenchWindowChrome } from "./window-chrome.fixture.js";
 import "@fungi.computer/parakeet/styles.css";
 
 export default { title: "Grove navigation" } satisfies StoryDefault;
@@ -15,6 +16,7 @@ function Navigation({ scenario }: { scenario: GroveScenario }) {
     createGroveFixture(scenario, null, [], "ready"),
   );
   const { status, bar } = useWorkbenchStatusBar();
+  const chrome = useWorkbenchWindowChrome();
   const connection = useMemo(
     () =>
       fixture.connection === null
@@ -22,8 +24,12 @@ function Navigation({ scenario }: { scenario: GroveScenario }) {
         : {
             ...fixture.connection,
             ui: { ...fixture.connection.ui, ...status },
+            window: {
+              ...fixture.connection.window,
+              navigation: chrome.navigation,
+            },
           },
-    [fixture, status],
+    [fixture, status, chrome.navigation],
   );
   const [queryClient] = useState(createQueryClient);
   const root = useRef<HTMLDivElement>(null);
@@ -36,6 +42,7 @@ function Navigation({ scenario }: { scenario: GroveScenario }) {
   }, [connection, fixture, queryClient]);
   return (
     <div className="mx-auto flex h-[calc(100dvh-2*var(--spacing-xl))] min-h-96 w-full max-w-[76rem] flex-col">
+      {chrome.header}
       <div className="min-h-0 flex-1" ref={root} />
       {bar}
     </div>
