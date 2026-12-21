@@ -33,8 +33,6 @@ const utf8 = new TextEncoder();
 const number = (value: number) => value.toLocaleString("en-US");
 /** The counter appears once a draft is this close to the limit. */
 const counterFromShare = 0.8;
-const noHomeTooltip =
-  "No Home Computer. An Agent gets one when it is created with a Computer; with several, choose one in a conversation with /home <name>.";
 
 /**
  * Owner-only editor for the AGENTS.md on the selected Agent's Home Computer.
@@ -95,24 +93,21 @@ export function AgentInstructionsControl({
     <>
       <Tooltip>
         <TooltipTrigger asChild>
-          <IconButton
-            aria-label="Instructions"
-            aria-haspopup={noHome ? undefined : "dialog"}
-            // Dimmed, not aria-disabled: that would stop the pointer reaching the tooltip.
-            className={noHome ? "opacity-40" : undefined}
-            icon={<NotebookPen size={14} aria-hidden="true" />}
-            disabled={loading || file === undefined}
-            onClick={() => {
-              if (file === undefined) return;
-              // A touch tap opens no tooltip, so say it as a toast too.
-              if (noHome) notify(noHomeTooltip, "warning");
-              else open(file);
-            }}
-          />
+          <span className="inline-flex">
+            <IconButton
+              aria-label="Instructions"
+              aria-haspopup={noHome ? undefined : "dialog"}
+              className={noHome ? "opacity-40" : undefined}
+              icon={<NotebookPen size={14} aria-hidden="true" />}
+              disabled={loading || file === undefined || noHome}
+              onClick={() => {
+                if (file === undefined) return;
+                if (!noHome) open(file);
+              }}
+            />
+          </span>
         </TooltipTrigger>
-        <TooltipContent>
-          {noHome ? noHomeTooltip : "Instructions"}
-        </TooltipContent>
+        <TooltipContent>Edit instructions</TooltipContent>
       </Tooltip>
       <Dialog
         open={draft !== null}

@@ -823,3 +823,13 @@ export const RuntimeThinking = () => (
     }}
   />
 );
+
+export const HomeSwitch: Story = () => <Workbench scenario="home-switch" />;
+
+export const HomeUpgradeFailed: Story = () => (
+  <Workbench scenario="home-upgrade-failed" />
+);
+
+export const HomeUpgradePending: Story = () => (
+  <Workbench scenario="home-upgrade-pending" />
+);

@@ -5,6 +5,8 @@ import {
   AcceptedSchema,
   parseSessionSnapshot,
 } from "@fungi.computer/session-wire";
+import { homeContract } from "@fungi.computer/shiitake-extensions/home";
+import { z } from "zod";
 import { almanacContract } from "@fungi.computer/shiitake-extensions/almanac";
 import type { SetupState } from "@fungi.computer/agar";
 import { seededAvatar } from "@fungi.computer/sprite/avatar";
@@ -143,6 +145,9 @@ export const publishedGameFixture = {
 } satisfies GameSharePreview;
 
 export type GroveScenario =
+  | "home-switch"
+  | "home-upgrade-failed"
+  | "home-upgrade-pending"
   | "command-retry"
   | "queued-recall"
   | "queued-cancel"
@@ -1729,6 +1734,17 @@ export function createGroveFixture(
       },
     });
   }
+  const homeSwitch = [
+    "home-switch",
+    "home-upgrade-failed",
+    "home-upgrade-pending",
+  ].includes(scenario);
+  let repairPending = scenario === "home-upgrade-pending";
+  let repairWake: ReturnType<typeof setTimeout> | undefined;
+  const homes = new Map<string, string>([
+    ["gardener", "Studio"],
+    ["librarian", "Studio"],
+  ]);
   const connection: AppRoot = {
     notices: createNoticeCenter(),
     capabilities,
@@ -1999,9 +2015,34 @@ export function createGroveFixture(
   if (scenario !== "no-agent-access")
     capabilities.provide(agentManage, {
       open: unsupported,
+      attachComputer: ({ computerId }) =>
+        computerId === "computer_unavailable"
+          ? Promise.reject(
+              new AppError("That Computer is no longer available", {
+                code: "COMPUTER_REFUSED",
+                reason: "computer_refused",
+                detail: "That Computer is no longer available",
+                retryable: true,
+              }),
+            )
+          : Promise.resolve({
+              computerId,
+              name:
+                computerId === "computer_studio" ? "Studio" : "Travel laptop",
+              createdAt: 1,
+            }),
       // Two Team Computers, so New Agent shows the picker on the newest.
       computers: () =>
         Promise.resolve([
+          ...(homeSwitch
+            ? [
+                {
+                  computerId: "computer_unavailable",
+                  name: "Unavailable Computer",
+                  createdAt: 0,
+                },
+              ]
+            : []),
           { computerId: "computer_studio", name: "Studio", createdAt: 1 },
           {
             computerId: "computer_travel",
@@ -2090,15 +2131,45 @@ export function createGroveFixture(
     ]);
     const limit = 32_000;
     const view = (agentId: string) => {
-      const home = agentId === "maker" ? null : { name: "garden" };
+      if (agentId === "maker" && repairPending && repairWake === undefined)
+        repairWake = setTimeout(() => {
+          repairPending = false;
+        }, 100);
+      const selectedHome = homes.get(agentId);
+      const home = homeSwitch
+        ? selectedHome === undefined
+          ? null
+          : { name: selectedHome }
+        : agentId === "maker"
+          ? null
+          : { name: "garden" };
       const content = home === null ? null : (files.get(agentId) ?? null);
-      return {
+      const file = {
         agentId,
         home,
         content,
         bytes: content === null ? 0 : new TextEncoder().encode(content).length,
         limit,
       };
+      if (
+        (scenario === "home-upgrade-failed" ||
+          scenario === "home-upgrade-pending") &&
+        agentId === "maker" &&
+        home === null
+      )
+        return {
+          ...file,
+          homeRepair: repairPending
+            ? { computerId: "computer_studio", state: "pending" as const }
+            : {
+                computerId: "computer_studio",
+                state: "failed" as const,
+                reason:
+                  "The configured Computer is not available on this Oyster",
+                at: 1,
+              },
+        };
+      return file;
     };
     // Installed Apps that add to an Agent's runs. Orchard stops being one while
     // the owner reads the list, so attaching it is refused with its cause.
@@ -2393,6 +2464,28 @@ export function createGroveFixture(
           );
           if (scenario === "two-frames" || scenario === "starter")
             sharedSessions.set(sharedKey, session);
+          if (homeSwitch)
+            return {
+              ...session,
+              extension: (id) =>
+                id === homeContract.id
+                  ? {
+                      call: (_command, input) => {
+                        const { name } = z
+                          .object({ name: z.string() })
+                          .parse(input);
+                        homes.set(agentId, name);
+                        return Promise.resolve({
+                          type: "done" as const,
+                          notice: {
+                            type: "success" as const,
+                            message: "Home selected",
+                          },
+                        });
+                      },
+                    }
+                  : session.extension(id),
+            };
           // Grove seeds a conversation from its bounded read, then watches;
           // an unreadable Session fails both, as its owner would.
           const unreadable = (message: string): Session => ({

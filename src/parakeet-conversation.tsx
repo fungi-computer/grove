@@ -1,6 +1,11 @@
 import type { ModelPreference } from "@fungi.computer/session-wire/model-preference";
 import almanacClient from "@fungi.computer/shiitake-extensions/almanac/client";
-import { messageDisplayAuthor } from "@fungi.computer/agar/agents";
+import {
+  attachAppAgentComputer,
+  messageDisplayAuthor,
+} from "@fungi.computer/agar/agents";
+import { selectHome } from "@fungi.computer/shiitake-extensions/home/client";
+import type { OpenConversation } from "@fungi.computer/parakeet/conversation-opening";
 import goalClient from "@fungi.computer/shiitake-extensions/goal/client";
 import loopClient from "@fungi.computer/shiitake-extensions/loop/client";
 import planClient from "@fungi.computer/shiitake-extensions/plan/client";
@@ -64,6 +69,23 @@ const sessionClients = [
   questionClient,
   subagentsClient,
 ];
+
+/** Attach under current owner authority, then select Home for the captured Session.
+ * Later turns use the new Home; a live turn keeps its captured ports.
+ */
+export async function selectAgentComputer(
+  app: AppRoot,
+  target: OpenConversation,
+  computerId: string,
+  requestId: string,
+): Promise<void> {
+  const computer = await attachAppAgentComputer(app.capabilities, {
+    agentId: target.agentId,
+    computerId,
+    requestId,
+  });
+  await selectHome(target.session, computer.name);
+}
 
 const renderAssistantAttachment = (reply: string) => (
   <GameShareCard reply={reply} />

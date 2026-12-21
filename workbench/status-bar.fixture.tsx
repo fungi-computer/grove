@@ -3,26 +3,48 @@ import type {
   AppStatusActionHandler,
   AppStatusItem,
 } from "@fungi.computer/agar";
-import { AppStatusBar } from "@fungi.computer/caps/blocks/app-status-bar";
-import { KeycapButton } from "@fungi.computer/caps/components/keycap";
-import { CountBadge } from "@fungi.computer/caps/components/count-badge";
-import { useState } from "react";
-import { toast, Toaster } from "@fungi.computer/caps/components/toaster";
-import { legacyToastFor } from "@fungi.computer/agar/host-contract";
+import {
+  AppStatusBar,
+  AppStatusControl,
+} from "@fungi.computer/caps/blocks/app-status-bar";
+import { useState, useSyncExternalStore } from "react";
+import { NoticeToaster } from "@fungi.computer/caps/blocks/notice-toaster";
+import {
+  createNoticeCenter,
+  type NoticeActivation,
+} from "@fungi.computer/agar/notices";
 
 /** The workbench host draws Grove's declared footer keys outside the App. */
 export function useWorkbenchStatusBar() {
   const [items, setItems] = useState<readonly AppStatusItem[]>([]);
   const [channel] = useState(() => {
     let handler: AppStatusActionHandler | undefined;
+    let noticeHandler: ((action: NoticeActivation) => void) | undefined;
+    const center = createNoticeCenter();
+    const source = center.source({ id: "grove", label: "Grove" }, (action) =>
+      noticeHandler?.(action),
+    );
     const status: Pick<
       AppRoot["ui"],
-      "reportStatus" | "onStatusAction" | "notify"
+      | "reportStatus"
+      | "onStatusAction"
+      | "notify"
+      | "clearNotice"
+      | "onNoticeAction"
     > = {
       notify: (notice) => {
-        const { message, tone = "info" } = legacyToastFor(notice);
-        toast[tone](message, { toasterId: "grove-workbench" });
+        source.report(notice);
         return Promise.resolve();
+      },
+      clearNotice: (key) => {
+        source.clear(key);
+        return Promise.resolve();
+      },
+      onNoticeAction: (next) => {
+        noticeHandler = next;
+        return () => {
+          if (noticeHandler === next) noticeHandler = undefined;
+        };
       },
       reportStatus: (next) => {
         setItems(next);
@@ -35,40 +57,48 @@ export function useWorkbenchStatusBar() {
         };
       },
     };
-    return { status, act: (itemId: string) => handler?.({ itemId }) };
+    return {
+      status,
+      center,
+      act: (itemId: string, optionId?: string) =>
+        handler?.(optionId === undefined ? { itemId } : { itemId, optionId }),
+    };
   });
+  const notices = useSyncExternalStore(
+    channel.center.subscribe,
+    channel.center.snapshot,
+  );
   const bar =
     items.length === 0 ? null : (
       <AppStatusBar aria-label="Grove status">
-        {items.map((item) => {
-          if (item.kind !== "button")
-            throw new Error("Grove's fixture expects declared footer buttons");
-          return (
-            <KeycapButton
-              key={item.id}
-              label={item.text}
-              expanded={item.expanded}
-              disabled={item.disabled}
-              title={item.title}
-              aria-haspopup={item.opens}
-              readout={
-                item.count !== undefined && item.count > 0 ? (
-                  <CountBadge count={item.count} />
-                ) : undefined
-              }
-              onClick={() => {
-                void channel.act(item.id);
-              }}
-            />
-          );
-        })}
+        {items.map((item) => (
+          <AppStatusControl
+            key={item.id}
+            item={item}
+            container={null}
+            onUse={(_key, optionId) => {
+              void channel.act(item.id, optionId);
+            }}
+          />
+        ))}
       </AppStatusBar>
     );
   return {
     status: channel.status,
     bar: (
       <>
-        <Toaster id="grove-workbench" closeButton />
+        <NoticeToaster
+          live={notices.live.map((notice) => ({
+            ...notice,
+            id: notice.entryId,
+            durationMs: notice.lifetimeMs,
+          }))}
+          placement="app"
+          onAction={(id, actionId) => {
+            channel.center.act(id, actionId);
+          }}
+          onDismiss={channel.center.dismiss}
+        />
         {bar}
       </>
     ),

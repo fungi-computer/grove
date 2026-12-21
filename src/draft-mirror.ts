@@ -37,6 +37,7 @@ export class DraftMirror {
   private edited = new Set<string>();
   private saving = false;
   private retrying = false;
+  private retryPending = false;
   /** A save lost the race: settle it once the save has finished. */
   private conflictToSettle = false;
   /** Automatic settles since the last good save, so a stubborn conflict cannot loop. */
@@ -67,8 +68,8 @@ export class DraftMirror {
     private failed: (cause: unknown) => void,
   ) {}
 
-  private isClosed() {
-    return this.closed;
+  private readSuperseded() {
+    return this.closed || this.retryPending;
   }
 
   private setError(cause: unknown) {
@@ -81,13 +82,35 @@ export class DraftMirror {
     this.publish();
   }
 
-  private async armWatch() {
-    if (this.storage === null) throw new AppStorageError("unavailable");
+  private stopWatching() {
     this.unwatch?.();
+    this.unwatch = undefined;
     this.watch?.close();
     this.watch = undefined;
-    const watch = await this.storage.watch("chat-drafts");
-    if (this.isClosed()) {
+    this.observed = undefined;
+  }
+
+  /** A grant refresh changes the port, not this connection's draft writer. */
+  replaceStorage(storage: AppStorage | null) {
+    if (this.closed) return;
+    this.storage = storage;
+    this.stopWatching();
+    this.retryPending = true;
+    void this.retry();
+  }
+
+  private async armWatch() {
+    const storage = this.storage;
+    if (storage === null) throw new AppStorageError("unavailable");
+    this.stopWatching();
+    let watch: AppStorageWatch;
+    try {
+      watch = await storage.watch("chat-drafts");
+    } catch (cause) {
+      if (this.readSuperseded()) return undefined;
+      throw cause;
+    }
+    if (this.readSuperseded()) {
       watch.close();
       return undefined;
     }
@@ -109,21 +132,7 @@ export class DraftMirror {
   }
 
   async start() {
-    try {
-      const snapshot = await this.armWatch();
-      if (snapshot === undefined) return;
-      const member = snapshot.member;
-      this.entries =
-        member === null ? [] : recordSchema.parse(member.value).entries;
-      this.revision = member?.revision ?? null;
-      this.hydrated = true;
-    } catch (cause) {
-      this.setError(cause);
-    }
-    if (!this.closed) {
-      this.ready = true;
-      this.publish();
-    }
+    await this.retry();
   }
 
   text(owner: ParakeetDraftIdentity, fallback = "") {
@@ -171,37 +180,52 @@ export class DraftMirror {
   }
 
   async retry() {
-    if (this.closed || this.saving || this.retrying) return;
+    if (this.closed) return;
+    if (this.saving || this.retrying) {
+      this.retryPending = true;
+      return;
+    }
+    if (this.timer !== undefined) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    }
+    this.retryPending = false;
+    this.conflictToSettle = false;
     this.retrying = true;
     try {
       const snapshot = await this.armWatch();
-      if (snapshot === undefined || this.isClosed()) return;
-      const member = snapshot.member;
-      const entries =
-        member === null ? [] : recordSchema.parse(member.value).entries;
-      const conflicts = new Set<string>();
-      for (const [key, entry] of this.current) {
-        if (
-          (this.conflicts.has(key) ||
-            textIn(entries, entry) !== textIn(this.entries, entry)) &&
-          entry.text !== textIn(entries, entry)
-        ) {
-          conflicts.add(key);
-          this.desired.set(key, entry);
-        }
-      }
-      this.conflicts = conflicts;
-      this.entries = entries;
-      this.hydrated = true;
-      this.revision = member?.revision ?? null;
-      this.failure = false;
-      this.publish();
-      this.schedule();
+      if (snapshot === undefined || this.readSuperseded()) return;
+      this.acceptSnapshot(snapshot);
     } catch (cause) {
-      this.setError(cause);
+      if (!this.readSuperseded()) this.setError(cause);
     } finally {
       this.retrying = false;
+      if (!this.readSuperseded()) this.ready = true;
+      this.resume();
     }
+  }
+
+  /** Reconcile a fresh owner snapshot without overwriting newer local edits. */
+  private acceptSnapshot(snapshot: ResolvedAppStorage) {
+    const member = snapshot.member;
+    const entries =
+      member === null ? [] : recordSchema.parse(member.value).entries;
+    const conflicts = new Set<string>();
+    for (const [key, entry] of this.current) {
+      if (
+        (this.conflicts.has(key) ||
+          textIn(entries, entry) !== textIn(this.entries, entry)) &&
+        entry.text !== textIn(entries, entry)
+      ) {
+        conflicts.add(key);
+        this.desired.set(key, entry);
+      }
+    }
+    this.conflicts = conflicts;
+    this.entries = entries;
+    this.hydrated = true;
+    this.revision = member?.revision ?? null;
+    this.failure = false;
   }
 
   /** Whether the last save failed on a storage limit, not a passing fault. */
@@ -240,6 +264,8 @@ export class DraftMirror {
       this.failure ||
       this.conflicts.size > 0 ||
       this.saving ||
+      this.retrying ||
+      this.retryPending ||
       this.timer !== undefined ||
       this.desired.size === 0
     )
@@ -254,7 +280,13 @@ export class DraftMirror {
   }
 
   private checkForeign() {
-    if (this.closed || this.saving || this.observed === undefined) return;
+    if (
+      this.closed ||
+      this.saving ||
+      this.retrying ||
+      this.observed === undefined
+    )
+      return;
     const revision = this.observed.member?.revision ?? null;
     this.observed = undefined;
     if (
@@ -274,7 +306,7 @@ export class DraftMirror {
   }
 
   private async save() {
-    if (this.storage === null) return;
+    if (this.storage === null || this.retrying || this.readSuperseded()) return;
     this.saving = true;
     this.nextWrite = Date.now() + 1000;
     const staged = new Map(this.desired);
@@ -290,30 +322,45 @@ export class DraftMirror {
         value: { entries },
       });
       if (this.closed) return;
-      this.entries = entries;
-      this.revision = ack.revision;
-      for (const [key, entry] of staged) {
-        if (this.desired.get(key)?.text === entry.text) {
-          this.desired.delete(key);
-          this.discardSettled(key);
-        }
-      }
-      this.autoSettles = 0;
+      this.acknowledge(staged, entries, ack.revision);
     } catch (cause) {
       this.conflictToSettle =
         cause instanceof AppStorageError && cause.code === "conflict";
       this.setError(cause);
     } finally {
       this.saving = false;
-      if (!this.closed) {
-        this.checkForeign();
-        this.publish();
-        this.schedule();
-        // A save that lost the race finds out what the other device wrote,
-        // now that `retry` is allowed to run, so the person can choose.
-        this.settleConflict();
+      this.resume();
+    }
+  }
+
+  /** Clear only the text this write acknowledged, keeping a newer edit or send. */
+  private acknowledge(
+    staged: ReadonlyMap<string, Entry>,
+    entries: Entry[],
+    revision: number,
+  ) {
+    this.entries = entries;
+    this.revision = revision;
+    for (const [key, entry] of staged) {
+      if (this.desired.get(key)?.text === entry.text) {
+        this.desired.delete(key);
+        this.discardSettled(key);
       }
     }
+    this.autoSettles = 0;
+  }
+
+  /** Finish one read/write before refreshing its port or starting the next save. */
+  private resume() {
+    if (this.closed) return;
+    if (this.retryPending) {
+      void this.retry();
+      return;
+    }
+    this.checkForeign();
+    this.publish();
+    this.schedule();
+    this.settleConflict();
   }
 
   /** Find out what the other device wrote, once, if a conflict is waiting to be settled. */
@@ -327,8 +374,7 @@ export class DraftMirror {
 
   close() {
     this.closed = true;
-    this.unwatch?.();
-    this.watch?.close();
+    this.stopWatching();
     if (this.timer !== undefined) clearTimeout(this.timer);
   }
 }

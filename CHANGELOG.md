@@ -1,5 +1,34 @@
 # @fungi.computer/grove
 
+## 0.43.0
+
+### Minor Changes
+
+- Changes since 0.42.13:
+
+  - fix(grove): wait for the selected conversation before typing
+  - fix(grove): serialize queued saves behind refreshed reads
+  - fix(grove): retain one draft writer during storage refresh
+  - fix(grove): preserve typed drafts across grant refreshes
+  - fix(grove): select home through its public client
+  - feat(grove): select agents and computers from the footer
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.48.0
+  - @fungi.computer/caps@0.27.0
+  - @fungi.computer/shiitake-extensions@0.17.84
+  - @fungi.computer/whistle@0.6.1
+  - @fungi.computer/agar-browser@0.4.1
+  - @fungi.computer/parakeet@0.25.13
+  - @fungi.computer/session-wire@0.0.77
+  - @fungi.computer/shiitake@0.27.8
+  - @fungi.computer/knapsack@0.5.1
+
 ## 0.42.13
 
 ### Patch Changes

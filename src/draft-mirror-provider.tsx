@@ -32,7 +32,7 @@ export function DraftMirrorProvider({
   );
   const [owner, setOwner] = useState<{
     connection: AppRoot;
-    version: number;
+    initialVersion: number;
     mirror: DraftMirror;
   }>();
   useEffect(() => {
@@ -45,18 +45,35 @@ export function DraftMirrorProvider({
       // settles a conflicting save once that save has finished.
       () => undefined,
     );
-    setOwner({ connection, version, mirror });
+    setOwner({
+      connection,
+      initialVersion: connection.capabilities.version,
+      mirror,
+    });
     void mirror.start();
     return () => {
       mirror.close();
     };
-  }, [connection, version]);
+  }, [connection]);
+  useEffect(() => {
+    if (
+      connection === null ||
+      owner?.connection !== connection ||
+      owner.initialVersion === version
+    )
+      return;
+    owner.mirror.replaceStorage(
+      connection.capabilities.has(appStorage)
+        ? connection.capabilities.require(appStorage)
+        : null,
+    );
+  }, [connection, owner, version]);
   return (
     <Context.Provider
       value={
         connection === null
           ? undefined
-          : owner?.connection === connection && owner.version === version
+          : owner?.connection === connection
             ? owner.mirror
             : null
       }

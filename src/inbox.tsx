@@ -1,3 +1,4 @@
+import { statusText } from "@fungi.computer/agar";
 import { IssueBoard } from "./issues-board.js";
 import { issueIndexRead } from "@fungi.computer/agar/issues";
 import { ConversationCodeUnavailable } from "@fungi.computer/parakeet/conversation-view";
@@ -140,6 +141,7 @@ import { useWebsiteInbox } from "./website-inbox.js";
 import {
   createConversationView,
   initialViewState,
+  loadConversationCode,
   openingTarget,
   paneLocked,
   shownConversation,
@@ -984,41 +986,12 @@ function ConnectedInbox({
           kind: "button",
           id: "agents",
           text: "Agents and conversations",
+          icon: "folder",
           opens: "dialog",
           expanded: navOpen,
         },
       ];
-  useWindowStatus(
-    connection,
-    [
-      ...navigationStatus,
-      ...(besideConversation === null
-        ? []
-        : [
-            {
-              kind: "button" as const,
-              id: "close-beside",
-              text: "Close beside",
-              title: "Close beside conversation",
-            },
-          ]),
-    ],
-    (action) => {
-      if (creation !== null) return false;
-      if (action.itemId === "close-beside" && besideConversation !== null) {
-        besideOpener?.clear();
-      } else if (desktop && action.itemId === "agents") {
-        setAgentRailOpen((open) => !open);
-      } else if (desktop && action.itemId === "conversations") {
-        setListRailOpen((open) => !open);
-      } else if (!desktop && action.itemId === "agents") {
-        if (navOpen) setNavOpen(false);
-        else openNavigationSheet();
-      } else return false;
-      return true;
-    },
-  );
-  const openLatest = (agentId: string) => {
+  const openLatest = (agentId: string, createIfEmpty = false) => {
     setAgentFilterId(agentId);
     setStartAgentId(agentId);
     const latest = [...allView.active, ...allView.settled]
@@ -1026,6 +999,7 @@ function ConnectedInbox({
       .sort((a, b) => b.lastActivityAt - a.lastActivityAt)
       .at(0);
     if (latest) openListRow(agentId, latest.sessionId);
+    else if (createIfEmpty) void startConversation(agentId);
   };
   const listWidthStyle: React.CSSProperties & {
     "--grove-list-width": string;
@@ -1187,6 +1161,200 @@ function ConnectedInbox({
         });
     },
     [connection],
+  );
+
+  const pickerAgentId = selectedAgentId ?? agentFilterId;
+  const pickerAgent =
+    pickerAgentId === null ? undefined : agentById.get(pickerAgentId);
+  const homeInstructions = useAgentInstructions(connection, pickerAgentId);
+  const changingHome = useRef(false);
+  const failedHome = useRef<{
+    target: OpenConversation;
+    computerId: string;
+    requestId: string;
+    agentName: string;
+  } | null>(null);
+  const homeNotice = "grove-home-selection";
+  const showHomeFailure = useCallback(
+    async (cause: unknown, input: NonNullable<typeof failedHome.current>) => {
+      failedHome.current = input;
+      try {
+        await connection?.ui.clearNotice(homeNotice);
+        await connection?.ui.notify(
+          failureNotice(
+            `Couldn't change ${input.agentName}'s Computer`,
+            cause,
+            { key: homeNotice, actions: [{ id: "retry", label: "Try again" }] },
+          ),
+        );
+      } catch (noticeCause) {
+        console.error("Computer failure notice unavailable", noticeCause);
+      }
+    },
+    [connection],
+  );
+  const homeSelection = useMutation({
+    mutationFn: async (input: NonNullable<typeof failedHome.current>) => {
+      if (!connection) throw new Error("The Agent connection is unavailable");
+      await connection.ui.clearNotice(homeNotice);
+      const selectAgentComputer = await loadConversationCode(async () => {
+        const module = await import("./parakeet-conversation.js");
+        return module.selectAgentComputer;
+      });
+      await selectAgentComputer(
+        connection,
+        input.target,
+        input.computerId,
+        input.requestId,
+      );
+    },
+    onSuccess: async (_result, input) => {
+      failedHome.current = null;
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.of(
+          connection,
+          "agent-instructions",
+          input.target.agentId,
+        ),
+      });
+    },
+    onError: showHomeFailure,
+    onSettled: () => {
+      changingHome.current = false;
+    },
+  });
+  const chooseComputer = (computerId: string) => {
+    if (!openConversation || !pickerAgent || changingHome.current) return;
+    changingHome.current = true;
+    homeSelection.mutate({
+      target: openConversation,
+      computerId,
+      requestId: correlationKey(),
+      agentName: pickerAgent.name,
+    });
+  };
+  useEffect(
+    () =>
+      connection?.ui.onNoticeAction((action) => {
+        if (
+          action.key !== homeNotice ||
+          action.actionId !== "retry" ||
+          !failedHome.current ||
+          changingHome.current
+        )
+          return;
+        changingHome.current = true;
+        homeSelection.mutate(failedHome.current);
+      }),
+    [connection, homeSelection.mutate],
+  );
+  const shownRepairFailure = useRef<string | null>(null);
+  const repairFailure = homeInstructions.read.data?.homeRepair;
+  useEffect(() => {
+    if (!openConversation || !pickerAgent) return;
+    if (
+      repairFailure?.state !== "failed" ||
+      openConversation.agentId !== pickerAgent.agentId
+    )
+      return;
+    const key = `${pickerAgent.agentId}:${String(repairFailure.at)}:${repairFailure.reason}`;
+    if (shownRepairFailure.current === key) return;
+    shownRepairFailure.current = key;
+    if (changingHome.current) return;
+    void showHomeFailure(new Error(repairFailure.reason), {
+      target: openConversation,
+      computerId: repairFailure.computerId,
+      requestId: correlationKey(),
+      agentName: pickerAgent.name,
+    });
+  }, [repairFailure, openConversation, pickerAgent, showHomeFailure]);
+  const homeName = homeInstructions.read.data?.home?.name;
+  const chosenComputer =
+    computerChoices.data?.find((computer) => computer.name === homeName)
+      ?.computerId ?? null;
+  const pickerItems: AppStatusItem[] = [
+    ...(connection?.capabilities.has(agentManage)
+      ? [
+          {
+            kind: "picker" as const,
+            id: "home-computer",
+            text: "Computer",
+            plural: "Computers",
+            value: chosenComputer,
+            placeholder: "Choose a Computer",
+            disabled:
+              !openConversation ||
+              homeSelection.isPending ||
+              computerChoices.isPending,
+            options: (computerChoices.data ?? []).map((computer) => ({
+              id: computer.computerId,
+              text: statusText(computer.name),
+            })),
+          },
+        ]
+      : []),
+    {
+      kind: "picker",
+      id: "conversation-agent",
+      text: "Agent",
+      plural: "Agents",
+      value: pickerAgentId,
+      placeholder: "Choose an Agent",
+      disabled: starting,
+      options: agents.map((agent) => ({
+        id: agent.agentId,
+        text: statusText(agent.name),
+      })),
+    },
+  ];
+  useWindowStatus(
+    connection,
+    [
+      ...pickerItems,
+      ...navigationStatus,
+      ...(besideConversation === null
+        ? []
+        : [
+            {
+              kind: "button" as const,
+              id: "close-beside",
+              text: "Close beside",
+              title: "Close beside conversation",
+            },
+          ]),
+    ],
+    (action) => {
+      if (creation !== null) return false;
+      if (
+        action.itemId === "conversation-agent" &&
+        action.optionId &&
+        agents.some((agent) => agent.agentId === action.optionId)
+      ) {
+        openLatest(action.optionId, true);
+        return true;
+      }
+      if (
+        action.itemId === "home-computer" &&
+        action.optionId &&
+        computerChoices.data?.some(
+          (computer) => computer.computerId === action.optionId,
+        )
+      ) {
+        chooseComputer(action.optionId);
+        return true;
+      }
+      if (action.itemId === "close-beside" && besideConversation !== null) {
+        besideOpener?.clear();
+      } else if (desktop && action.itemId === "agents") {
+        setAgentRailOpen((open) => !open);
+      } else if (desktop && action.itemId === "conversations") {
+        setListRailOpen((open) => !open);
+      } else if (!desktop && action.itemId === "agents") {
+        if (navOpen) setNavOpen(false);
+        else openNavigationSheet();
+      } else return false;
+      return true;
+    },
   );
 
   // With an Agent present and nothing to pick up, open a conversation with it: the

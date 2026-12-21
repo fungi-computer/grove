@@ -233,6 +233,10 @@ export function useAgentInstructions(
       return readAppAgentInstructions(app.capabilities, agentId);
     }),
     enabled: canUse && agentId !== null,
+    // Only the host's actual repair work needs another read. Missing Home alone
+    // is an ordinary choice and never starts a poll.
+    refetchInterval: (query) =>
+      query.state.data?.homeRepair?.state === "pending" ? 1000 : false,
   });
   const save = useMutation({
     mutationFn: (input: {
