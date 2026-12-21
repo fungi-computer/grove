@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/grove",
-  "version": "0.42.6",
+  "version": "0.42.7",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit",
     "lint": "eslint src workbench test backend .ladle --max-warnings=0"
@@ -27,7 +27,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "zod": "4.4.3",
-    "@fungi.computer/shiitake-extensions": "0.17.78",
+    "@fungi.computer/shiitake-extensions": "0.17.79",
     "@fungi.computer/gills": "0.4.2",
     "@fungi.computer/session-wire": "0.0.73",
     "@fungi.computer/agar-browser": "0.3.50"
