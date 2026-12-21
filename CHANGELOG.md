@@ -1,5 +1,18 @@
 # @fungi.computer/grove
 
+## 0.42.6
+
+### Patch Changes
+
+- Changes since 0.42.5:
+
+  - fix(tooling): align local core landing with release apps
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.25.0
+  - @fungi.computer/parakeet@0.25.6
+
 ## 0.42.5
 
 ### Patch Changes
