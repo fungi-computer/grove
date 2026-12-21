@@ -1,11 +1,16 @@
 # @fungi.computer/grove
 
-## 0.42.7
+## 0.42.8
 
 ### Patch Changes
 
+- Republish current source after an earlier publication advanced npm beyond the
+  source version.
 - Updated dependencies
-  - @fungi.computer/shiitake-extensions@0.17.79
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/shiitake-extensions@0.17.80
+  - @fungi.computer/parakeet@0.25.7
 
 ## 0.42.6
 
