@@ -377,6 +377,7 @@ function ConnectedInbox({
   // created one is open; what was typed moves into its composer then.
   const {
     showStarting: starting,
+    awaitingComposer,
     begin: beginHandoff,
     handedOver,
     settle: settleHandoff,
@@ -1618,6 +1619,14 @@ function ConnectedInbox({
   const inboxFailureInPane = !listVisible && !navOpen;
 
   const startingAgent = startAgent ?? openAgent;
+  const startingPane = (
+    <StartingConversation
+      agent={startingAgent}
+      draft={startDraft.draft}
+      onDraft={startDraft.change}
+      autoFocus={desktop || readyToType}
+    />
+  );
 
   return (
     <main
@@ -1966,17 +1975,14 @@ function ConnectedInbox({
             <WebsiteConversation inbox={websites} ui={connection?.ui ?? null} />
           </Suspense>
         ) : starting ? (
-          <StartingConversation
-            agent={startingAgent}
-            draft={startDraft.draft}
-            onDraft={startDraft.change}
-            autoFocus={desktop || readyToType}
-          />
+          startingPane
         ) : pendingSelection !== null && openConversation === null ? (
           <PaneLoading />
         ) : openConversation ? (
           <Conversation
             open={openConversation}
+            loading={awaitingComposer ? startingPane : undefined}
+            onReady={settleHandoff}
             connection={connection}
             commands={groveRuntime}
             renderConversation={services.renderConversation}
@@ -1986,7 +1992,6 @@ function ConnectedInbox({
             }
             onPrefilled={() => {
               setComposeDraft(null);
-              settleHandoff();
             }}
             onForked={onForked}
             onOpen={openBeside}

@@ -40,6 +40,7 @@ import "@fungi.computer/stipe/fonts-mono.css";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   Suspense,
   useRef,
@@ -102,6 +103,7 @@ function SendPromptOnce({
 function ComposeDraft({
   prefill,
   onPrefilled,
+  onReady,
   identity,
   children,
   loading,
@@ -114,6 +116,7 @@ function ComposeDraft({
     text: string;
   }> | null;
   onPrefilled: () => void;
+  onReady?: (() => void) | undefined;
 }) {
   const composer = useComposer();
   const mirror = useDraftMirror();
@@ -125,7 +128,7 @@ function ComposeDraft({
     () => mirror?.attach({ agentId, sessionId }),
     [agentId, mirror, sessionId],
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (mirror === null || (mirror !== undefined && !mirror.ready)) return;
     if (!seeded) {
       const text =
@@ -139,6 +142,7 @@ function ComposeDraft({
         handled.current = prefill.requestId;
         onPrefilled();
       }
+      onReady?.();
       return;
     }
     if (!prefill || handled.current === prefill.requestId) return;
@@ -152,6 +156,7 @@ function ComposeDraft({
     mirror,
     mirror?.ready,
     onPrefilled,
+    onReady,
     prefill,
     seeded,
   ]);
@@ -227,6 +232,7 @@ export function ParakeetConversation({
   commands,
   prefill = null,
   onPrefilled = () => undefined,
+  onReady,
   onOpen,
   models,
   autoFocus,
@@ -252,6 +258,7 @@ export function ParakeetConversation({
     send?: boolean;
   }> | null;
   onPrefilled?: () => void;
+  onReady?: (() => void) | undefined;
   /** Open a footer row's conversation; Grove shows it beside this one. */
   onOpen?: ((target: NonNullable<RowV1["open"]>) => void) | undefined;
   /** Whether the host has a model connected; absent when it does not say. */
@@ -323,6 +330,7 @@ export function ParakeetConversation({
         prefill={draftPrefill}
         loading={loading}
         onPrefilled={onPrefilled}
+        onReady={onReady}
       >
         {prompt === null ? null : (
           <SendPromptOnce prompt={prompt} onSettled={onPrefilled} />

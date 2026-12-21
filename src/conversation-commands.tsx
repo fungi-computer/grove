@@ -75,7 +75,7 @@ export function ConversationCommands({
           message:
             cause instanceof Error
               ? cause.message
-              : "The Agent's selected model could not be read. Try /model again.",
+              : "The Agent's selected model could not be read. Open the model picker to try again.",
         });
       },
     );

@@ -111,6 +111,7 @@ export function Conversation({
   commands,
   composeDraft,
   onPrefilled,
+  onReady,
   onForked,
   onOpen,
   models,
@@ -147,6 +148,8 @@ export function Conversation({
     send?: boolean;
   }> | null;
   onPrefilled: () => void;
+  /** The draft has loaded and the destination composer can be shown. */
+  onReady?: (() => void) | undefined;
   onForked: (sessionId: string) => void;
   onOpen: (target: NonNullable<RowV1["open"]>) => void;
   label?: string;
@@ -176,7 +179,7 @@ export function Conversation({
   return (
     <section
       ref={pane}
-      className="inbox-conversation min-h-0 min-w-0 flex-1"
+      className="inbox-conversation flex min-h-0 min-w-0 flex-1 flex-col"
       data-inbox-conversation
       data-grove-session-id={open.sessionId}
       aria-busy={opening}
@@ -207,6 +210,7 @@ export function Conversation({
             commands={commands}
             prefill={composeDraft}
             onPrefilled={onPrefilled}
+            onReady={onReady}
             onOpen={onOpen}
             models={models}
             autoFocus={autoFocus}

@@ -1,5 +1,22 @@
 # @fungi.computer/grove
 
+## 0.42.10
+
+### Patch Changes
+
+- Changes since 0.42.9:
+
+  - fix(grove): reserve the composer layout through conversation loading
+  - fix(grove): preserve typing until destination code is ready
+  - fix(apps): describe actions without raw command syntax
+  - fix(grove): acknowledge the destination composer before handoff
+  - fix(grove): keep conversation navigation in its destination layout
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.25.2
+  - @fungi.computer/parakeet@0.25.9
+
 ## 0.42.9
 
 ### Patch Changes
