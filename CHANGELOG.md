@@ -1,5 +1,30 @@
 # @fungi.computer/grove
 
+## 0.43.7
+
+### Patch Changes
+
+- Changes since 0.43.6:
+
+  - fix(grove): keep the new agent name field focused
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.4.3
+  - @fungi.computer/agar@0.49.0
+  - @fungi.computer/caps@0.27.3
+  - @fungi.computer/knapsack@0.6.0
+  - @fungi.computer/stipe@0.1.5
+  - @fungi.computer/parakeet@0.25.18
+  - @fungi.computer/session-wire@0.0.79
+  - @fungi.computer/shiitake@0.27.10
+  - @fungi.computer/shiitake-extensions@0.17.86
+  - @fungi.computer/maosaico@0.3.3
+  - @fungi.computer/sigils@0.4.1
+
 ## 0.43.6
 
 ### Patch Changes

@@ -1787,12 +1787,15 @@ function ConnectedInbox({
   const inboxFailureInPane = !listVisible && !navOpen;
 
   const startingAgent = startAgent ?? openAgent;
+  // A composer never takes focus from an open create dialog, including the
+  // loading composer that can mount after the dialog does.
+  const composerAutoFocus = (desktop || readyToType) && creation === null;
   const startingPane = (
     <StartingConversation
       agent={startingAgent}
       draft={startDraft.draft}
       onDraft={startDraft.change}
-      autoFocus={desktop || readyToType}
+      autoFocus={composerAutoFocus}
     />
   );
 
@@ -2164,7 +2167,7 @@ function ConnectedInbox({
             onForked={onForked}
             onOpen={openBeside}
             models={appContext?.setup?.models}
-            autoFocus={(desktop || readyToType) && creation === null}
+            autoFocus={composerAutoFocus}
             focusRequest={focusRequest}
             opening={locked}
             agentName={openAgent?.name}

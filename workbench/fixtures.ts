@@ -551,6 +551,7 @@ function previewSession(
           commandId: null,
           meta: {
             author: {
+              kind: "member",
               id:
                 scenario === "websites-collision" ? "user_ada_one" : "user_ada",
               name: "Ada",
