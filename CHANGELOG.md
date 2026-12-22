@@ -1,5 +1,14 @@
 # @fungi.computer/grove
 
+## 0.43.2
+
+### Patch Changes
+
+- Changes since 0.43.1:
+
+  - fix(grove): identify website sessions in inbox rows
+  - fix(journey): select grove views through responsive controls
+
 ## 0.43.1
 
 ### Patch Changes

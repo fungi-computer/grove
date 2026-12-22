@@ -321,6 +321,7 @@ export function InboxList({
                   density="compact"
                   className={`inbox-row inbox-website-row${selectedWebsite?.bindingId === row.website.bindingId && selectedWebsite.conversation.sessionId === row.website.conversation.sessionId ? " is-selected bg-base-300" : ""}`}
                   data-testid="inbox-website-row"
+                  data-session-id={row.website.conversation.sessionId}
                   label={row.website.conversation.label || "Website visitor"}
                   description={
                     <span className="inline-flex items-center gap-1">
