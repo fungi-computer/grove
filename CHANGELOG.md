@@ -1,5 +1,13 @@
 # @fungi.computer/grove
 
+## 0.43.4
+
+### Patch Changes
+
+- Changes since 0.43.3:
+
+  - fix(journey): find grove through its actual window frame
+
 ## 0.43.3
 
 ### Patch Changes
