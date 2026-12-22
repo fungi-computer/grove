@@ -144,6 +144,15 @@ export const publishedGameFixture = {
   shareUrl: "https://games.example.test/tiny-frog-hop",
 } satisfies GameSharePreview;
 
+/** A proof that installs this gate releases the slow-open answers itself. */
+type SlowOpenGate = {
+  answerStart?: () => void;
+  historyAnswered: boolean;
+  waitingReads: (() => void)[];
+};
+declare global {
+  var groveSlowOpen: SlowOpenGate | undefined;
+}
 export type GroveScenario =
   | "home-switch"
   | "home-upgrade-failed"
@@ -2366,9 +2375,12 @@ export function createGroveFixture(
           // while its Session is made.
           if (scenario === "start-slow-open")
             return new Promise((resolve) => {
-              setTimeout(() => {
+              const answer = () => {
                 resolve(`${agentId}-new`);
-              }, 2500);
+              };
+              const gate = globalThis.groveSlowOpen;
+              if (gate) gate.answerStart = answer;
+              else setTimeout(answer, 2500);
             });
           if (
             (scenario === "start-failed" || scenario === "start-failed-open") &&
@@ -2502,7 +2514,13 @@ export function createGroveFixture(
             return {
               ...session,
               read: async () => {
-                await new Promise((resolve) => setTimeout(resolve, 3000));
+                const gate = globalThis.groveSlowOpen;
+                if (gate)
+                  await new Promise<void>((resolve) => {
+                    if (gate.historyAnswered) resolve();
+                    else gate.waitingReads.push(resolve);
+                  });
+                else await new Promise((resolve) => setTimeout(resolve, 3000));
                 return session.read();
               },
             };

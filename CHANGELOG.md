@@ -1,5 +1,27 @@
 # @fungi.computer/grove
 
+## 0.43.8
+
+### Patch Changes
+
+- Changes since 0.43.7:
+
+  - fix(grove): give the two-line inbox row 40px
+  - fix(caps): make the compact row one 32px line
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.4.4
+  - @fungi.computer/agar@0.49.1
+  - @fungi.computer/caps@0.27.4
+  - @fungi.computer/shiitake@0.27.11
+  - @fungi.computer/knapsack@0.6.1
+  - @fungi.computer/parakeet@0.25.19
+  - @fungi.computer/session-wire@0.0.80
+  - @fungi.computer/shiitake-extensions@0.17.87
+
 ## 0.43.7
 
 ### Patch Changes

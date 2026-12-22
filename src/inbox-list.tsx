@@ -227,7 +227,7 @@ export function InboxList({
     count: rows.length,
     getScrollElement: () => viewport.current,
     getItemKey,
-    estimateSize: (index) => (rows[index]?.kind === "heading" ? 24 : 32),
+    estimateSize: (index) => (rows[index]?.kind === "heading" ? 24 : 40),
     // A collapsed rail or phone sheet has no layout. Keep its measured rows
     // instead of caching zero heights for rows that cannot be remeasured.
     measureElement: (element, entry, instance) => {

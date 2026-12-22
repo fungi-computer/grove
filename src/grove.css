@@ -8,22 +8,24 @@
 }
 
 /* The date and delete control occupy separate flex tracks, including while the
-   control is hidden. Two compact text lines fit inside one 32px inbox row. */
+   control is hidden. The row is two lines of text, so it is 40px, not a
+   one-line 32px row. */
 .inbox-row {
-  height: 2rem;
+  height: 2.5rem;
   min-height: 0;
   padding-block: 0;
 }
 .inbox-row .caps-action-row-label {
   font-size: 0.75rem;
-  line-height: 1rem;
+  line-height: 1.125rem;
 }
 .inbox-row .caps-action-row-description {
   font-size: 0.6875rem;
-  line-height: 0.75rem;
+  line-height: 1rem;
 }
 .inbox-row .caps-action-row-copy {
   flex-basis: 0;
+  flex-direction: column;
 }
 .inbox-row .caps-action-row-trailing {
   width: auto;
