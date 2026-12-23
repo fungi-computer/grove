@@ -10,7 +10,7 @@ import {
 import { useAppHeaderRef } from "@fungi.computer/caps/components/app-header";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { AppError } from "@fungi.computer/agar";
-import type { MemberInboxSession } from "@fungi.computer/agar/inbox";
+import type { LaterMemberInboxSession } from "@fungi.computer/agar/inbox";
 import { Alert } from "@fungi.computer/caps/components/alert";
 import { CardTitle } from "@fungi.computer/caps/components/card";
 import { AgentRail, connectModelFirst } from "./agent-rail.js";
@@ -805,7 +805,7 @@ function ConnectedInbox({
     websites.rows.map((row) => `${row.agentId}:${row.conversation.sessionId}`),
   );
   const sessions = inbox.items
-    .filter((row): row is MemberInboxSession => !("kind" in row))
+    .filter((row): row is LaterMemberInboxSession => !("kind" in row))
     .filter((row) => !websiteSessionIds.has(`${row.agentId}:${row.sessionId}`));
   // Borrow the conversation's query without starting a second Session watch.
   const openProjection = useQueries({
@@ -948,6 +948,7 @@ function ConnectedInbox({
     modelsMissing &&
     listed === 0 &&
     view.unavailable.length === 0 &&
+    view.unknownRows === 0 &&
     websites.rows.length === 0 &&
     !openConversation &&
     !websites.selected &&

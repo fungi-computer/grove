@@ -1,5 +1,45 @@
 # @fungi.computer/grove
 
+## 0.43.11
+
+### Patch Changes
+
+- Changes since 0.43.10:
+
+  - fix(agents): preserve approval channel labels and origin proofs
+  - fix(session-wire): do not read an unknown state of a chat's work as idle
+  - fix(agar): keep the Inbox readable when it holds a row of an unknown kind
+  - fix(agar): show a conversation whose state this App does not know
+  - fix(grove): say when a Team notice could not be read
+  - fix(shiitake): keep every model when one has an unknown reasoning level
+  - fix(grove): tell a closed seller from a removed App by its kind
+  - fix(agent): preserve outside causes in replies and approval receipts
+  - fix(agent): retain host provenance across durable work
+  - fix(grove): keep outside sessions off member windows
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.4
+  - @fungi.computer/approvals@0.6.12
+  - @fungi.computer/caps@0.27.7
+  - @fungi.computer/knapsack@0.6.4
+  - @fungi.computer/maosaico@0.3.4
+  - @fungi.computer/parakeet@0.26.1
+  - @fungi.computer/session-wire@0.0.83
+  - @fungi.computer/shiitake-extensions@0.17.90
+  - @fungi.computer/shiitake@0.28.1
+  - @fungi.computer/sprite@0.2.6
+  - @fungi.computer/agar-browser@0.4.7
+  - @fungi.computer/sprite-zdog@0.3.6
+
 ## 0.43.10
 
 ### Patch Changes

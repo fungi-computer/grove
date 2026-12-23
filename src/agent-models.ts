@@ -1,6 +1,6 @@
 import { agentSessionRead, openAppAgent } from "@fungi.computer/agar/agents";
 import type { AppRoot } from "@fungi.computer/agar";
-import { agentModelListSchema } from "@fungi.computer/shiitake/model-list";
+import { laterAgentModelListSchema } from "@fungi.computer/shiitake/model-list";
 
 /** Borrow this Agent's read capability; the host, not Grove, decides its list. */
 export async function readAgentModels(
@@ -18,7 +18,7 @@ export async function readAgentModels(
       new Request(`${transport.baseUrl}/models`, { signal }),
     );
     if (!response.ok) throw new Error("Agent model catalog is unavailable");
-    return agentModelListSchema.parse(await response.json());
+    return laterAgentModelListSchema.parse(await response.json());
   } finally {
     await transport.close();
   }

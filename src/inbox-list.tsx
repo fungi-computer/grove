@@ -13,16 +13,19 @@ import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Trash2 } from "lucide-react";
 import { ActionRow } from "@fungi.computer/caps/components/action-row";
 import { DataListHeading } from "@fungi.computer/caps/components/data-list";
+import { ReloadChat } from "./conversation-failure.js";
 import { RowsSkeleton } from "./pane-loading.js";
 import { Status } from "@fungi.computer/caps/components/status";
 import { Sigil } from "@fungi.computer/sigils";
 import type { WebsiteInboxRow } from "./website-conversations.js";
 import {
   agentLabel,
+  inboxShelves,
   inboxStatusCopy,
   listedInboxRows,
   isInPlay,
   orderInbox,
+  unknownRowsCopy,
   type InboxRow,
   type InboxUnavailableRow,
   type InboxView,
@@ -40,6 +43,7 @@ type Row =
     }
   | { kind: "unavailable"; key: string; session: InboxUnavailableRow }
   | { kind: "website"; key: string; website: WebsiteInboxRow }
+  | { kind: "unknown"; key: string; count: number }
   | { kind: "hint"; key: string; loading: boolean };
 
 function flatten(
@@ -55,7 +59,7 @@ function flatten(
   const byKey = new Map(
     live.map((row) => [sessionKey(row.agentId, row.sessionId), row]),
   );
-  for (const title of ["Needs you", "Working", "Ready", "Finished"] as const) {
+  for (const title of inboxShelves) {
     const sessions = placements.flatMap((entry) => {
       const row = byKey.get(entry.key);
       // A failed conversation needs the member, so it never sits in Ready.
@@ -102,6 +106,8 @@ function flatten(
         website,
       });
   }
+  if (view.unknownRows > 0)
+    rows.push({ kind: "unknown", key: "unknown", count: view.unknownRows });
   if (rows.length === 0 && !failed && (loading || showEmptyState))
     rows.push({ kind: "hint", key: loading ? "loading" : "empty", loading });
   return rows;
@@ -318,6 +324,17 @@ export function InboxList({
                     description="Conversations you start with Agents appear here."
                   />
                 )
+              ) : row.kind === "unknown" ? (
+                <div
+                  className="flex items-center gap-2 px-2 text-xs"
+                  data-testid="inbox-unknown-rows"
+                >
+                  <span className="min-w-0 flex-1">
+                    {unknownRowsCopy(row.count)} Reload to see{" "}
+                    {row.count === 1 ? "it" : "them"}.
+                  </span>
+                  <ReloadChat />
+                </div>
               ) : row.kind === "website" ? (
                 <ActionRow
                   appearance="plain"
@@ -426,11 +443,12 @@ function SessionRow({
 }): React.JSX.Element {
   const inPlay = isInPlay(session.state);
   const errored = session.state === "errored";
+  const unknown = session.state === "unknown";
   // Live state is a quiet bead; the label lives in the row's accessible name.
   const activity = (
     <span className="inbox-row-activity inline-grid min-w-0 grid-cols-[1rem_minmax(0,7ch)] items-center gap-1.5 text-[0.6875rem]">
       <span className="inbox-row-status flex items-center justify-center">
-        {pending || inPlay || errored ? (
+        {pending || inPlay || errored || unknown ? (
           <span className="sr-only">
             {pending ? "Opening" : inboxStatusCopy[session.state]}
           </span>
@@ -450,6 +468,12 @@ function SessionRow({
           />
         ) : errored ? (
           <Status size="compact" title={inboxStatusCopy.errored} tone="error" />
+        ) : unknown ? (
+          <Status
+            size="compact"
+            title={inboxStatusCopy.unknown}
+            tone="neutral"
+          />
         ) : awaitingApproval ? (
           <Status
             size="compact"
@@ -476,7 +500,7 @@ function SessionRow({
     <div className="inbox-session group flex min-w-0 items-center">
       <ActionRow
         aria-current={selected ? "page" : undefined}
-        aria-label={`${session.title || "New conversation"} — ${agentLabel(agent)}${attention ? " — Finished since your last visit" : ""}${awaitingApproval ? " — Waiting for your approval" : ""}${session.ready ? " — Ready" : inPlay || errored ? ` — ${inboxStatusCopy[session.state]}` : ""}`}
+        aria-label={`${session.title || "New conversation"} — ${agentLabel(agent)}${attention ? " — Finished since your last visit" : ""}${awaitingApproval ? " — Waiting for your approval" : ""}${session.ready ? " — Ready" : inPlay || errored || unknown ? ` — ${inboxStatusCopy[session.state]}` : ""}`}
         aria-busy={pending || undefined}
         appearance="plain"
         className={`inbox-row min-w-0 flex-1${selected ? " is-selected bg-base-300" : ""}`}

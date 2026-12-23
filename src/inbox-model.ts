@@ -1,16 +1,18 @@
 import { sessionKey } from "./inbox-identity.js";
 import type { AppAgent } from "@fungi.computer/agar/agents";
 import type {
-  MemberInboxItem,
-  MemberInboxSession,
+  LaterMemberInboxItem,
+  LaterMemberInboxSession,
 } from "@fungi.computer/agar/inbox";
 import type { ParakeetOwnerViewState } from "@fungi.computer/parakeet/headless";
-import type { SessionInboxState } from "@fungi.computer/session-wire";
 
 /** One Session row of the member inbox, with the member's last visit. */
-export type InboxSessionRecord = MemberInboxSession;
+export type InboxSessionRecord = LaterMemberInboxSession;
 
 export type InboxSession = Extract<InboxSessionRecord, { title: string }>;
+
+/** What a row says it is doing; "unknown" is a state of a later host. */
+type InboxState = InboxSession["state"];
 
 /** Status copy shared by the full Inbox and its compact Gill. */
 export const inboxStatusCopy = {
@@ -18,6 +20,7 @@ export const inboxStatusCopy = {
   running: "Working",
   errored: "Failed",
   done: "Done",
+  unknown: "Status not known",
 } satisfies Record<InboxSession["state"], string>;
 
 export type InboxShelf = "active" | "settled";
@@ -54,13 +57,15 @@ export type InboxView = Readonly<{
   active: readonly InboxRow[];
   settled: readonly InboxRow[];
   unavailable: readonly InboxUnavailableRow[];
+  /** Rows of a kind this Grove does not know, whichever Agent they belong to. */
+  unknownRows: number;
 }>;
 
 /**
  * Whether the owner still has work for the Session or waits on a person.
  * Errored and done are settled; the owner decides which.
  */
-export function isInPlay(state: SessionInboxState): boolean {
+export function isInPlay(state: InboxSession["state"]): boolean {
   return state === "running" || state === "needs_you";
 }
 
@@ -78,7 +83,7 @@ export function isUnseen(
   );
 }
 
-function tierOf(state: SessionInboxState, unseen: boolean): InboxTier {
+function tierOf(state: InboxState, unseen: boolean): InboxTier {
   switch (state) {
     case "needs_you":
       return "needs_you";
@@ -87,6 +92,7 @@ function tierOf(state: SessionInboxState, unseen: boolean): InboxTier {
     case "errored":
       return unseen ? "errored_unseen" : "recent";
     case "done":
+    case "unknown":
       return "recent";
   }
 }
@@ -101,18 +107,26 @@ function compareInboxRows(a: InboxRow, b: InboxRow): number {
   );
 }
 
+/** The headings of the list, in order. "Other" claims nothing about its rows. */
+export const inboxShelves = [
+  "Needs you",
+  "Working",
+  "Ready",
+  "Finished",
+  "Other",
+] as const;
+
 /** A row's held placement is separate from its live status and unread bead. */
 export type InboxPlacement = Readonly<{
   key: string;
-  shelf: "Needs you" | "Working" | "Ready" | "Finished";
+  shelf: (typeof inboxShelves)[number];
   attention: string | null;
 }>;
-
-const inboxShelves = ["Needs you", "Working", "Ready", "Finished"] as const;
 
 function inboxListShelf(row: InboxRow): InboxPlacement["shelf"] {
   if (row.tier === "running") return "Working";
   if (row.shelf === "active") return "Needs you";
+  if (row.state === "unknown") return "Other";
   return row.ready ? "Ready" : "Finished";
 }
 
@@ -222,18 +236,22 @@ export type InboxOpenSessionState = Readonly<{
 
 /**
  * The live view says what the open Session is doing; only its owner row says
- * whether a person must answer something. A turn that simply ended is done.
+ * whether a person must answer something. A turn that simply ended is done,
+ * unless the owner says something this Grove does not know.
  */
 function inboxState(
   view: ParakeetOwnerViewState,
-  owner: SessionInboxState,
-): SessionInboxState {
+  owner: InboxState,
+): InboxState {
   switch (view.kind) {
     case "idle":
     case "waiting_for_you":
-      return owner === "needs_you" ? "needs_you" : "done";
+      return owner === "needs_you" || owner === "unknown" ? owner : "done";
     case "error":
       return "errored";
+    case "unknown":
+      // The view cannot tell, so the row may not say that it is done.
+      return owner === "done" ? "unknown" : owner;
     default:
       return "running";
   }
@@ -245,29 +263,33 @@ function inboxState(
  */
 export function buildInboxView(
   agents: readonly AppAgent[],
-  sessions: readonly MemberInboxItem[],
+  sessions: readonly LaterMemberInboxItem[],
   selectedAgentId: string | null = null,
   openSession?: InboxOpenSessionState,
 ): InboxView {
   const knownAgents = new Set(agents.map((agent) => agent.agentId));
   const visible = sessions.filter(
     (session) =>
-      !("kind" in session) &&
-      knownAgents.has(session.agentId) &&
-      (selectedAgentId === null || session.agentId === selectedAgentId),
+      "kind" in session ||
+      (knownAgents.has(session.agentId) &&
+        (selectedAgentId === null || session.agentId === selectedAgentId)),
   );
   return buildInboxSessionView(visible, openSession);
 }
 
 /** Apply the same Inbox policy to a page already filtered by its host owner. */
 export function buildInboxSessionView(
-  sessions: readonly MemberInboxItem[],
+  sessions: readonly LaterMemberInboxItem[],
   openSession?: InboxOpenSessionState,
 ): InboxView {
   const rows: InboxRow[] = [];
   const unavailable: InboxUnavailableRow[] = [];
+  let unknownRows = 0;
   for (const session of sessions) {
-    if ("kind" in session) continue;
+    if ("kind" in session) {
+      if (session.kind === "unknown") unknownRows += 1;
+      continue;
+    }
     if (session.state === "unavailable") {
       unavailable.push({
         agentId: session.agentId,
@@ -275,7 +297,10 @@ export function buildInboxSessionView(
       });
       continue;
     }
-    const unseen = isUnseen(session.settledAt, session.visitedAt);
+    // Unseen says "finished", which an unknown state does not.
+    const unseen =
+      session.state !== "unknown" &&
+      isUnseen(session.settledAt, session.visitedAt);
     // The open conversation and its row share Parakeet's live state. The bulk
     // owner feed still supplies timestamps and visit acknowledgements.
     const live =
@@ -285,7 +310,7 @@ export function buildInboxSessionView(
         : undefined;
     const state = live ? inboxState(live, session.state) : session.state;
     const ready = live
-      ? live.kind === "idle"
+      ? live.kind === "idle" && state !== "unknown"
       : state === "done" && session.settledAt === undefined;
     const tier = tierOf(state, unseen);
     rows.push({
@@ -306,7 +331,15 @@ export function buildInboxSessionView(
         a.agentId.localeCompare(b.agentId) ||
         a.sessionId.localeCompare(b.sessionId),
     ),
+    unknownRows,
   };
+}
+
+/** What a list says at its end about rows it can only count. */
+export function unknownRowsCopy(count: number): string {
+  return count === 1
+    ? "1 item can't be shown in this version."
+    : `${String(count)} items can't be shown in this version.`;
 }
 
 /** Untouched conversations keep their ordering slot but have nothing to list. */

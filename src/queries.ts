@@ -25,7 +25,7 @@ import {
 import { approvals } from "@fungi.computer/agar/approvals";
 import type { FullAccessState } from "@fungi.computer/approvals";
 import { capabilityQuery, queryKeys } from "@fungi.computer/agar/query";
-import type { MemberInboxSession } from "@fungi.computer/agar/inbox";
+import type { LaterMemberInboxSession } from "@fungi.computer/agar/inbox";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useInstructionsEditing } from "./agent-instructions-editing.js";
@@ -56,7 +56,7 @@ function useConversationData(app: AppRoot | null) {
   useEffect(() => {
     if (app === null || !directory.isSuccess || inbox.status !== "live") return;
     const sessions = inbox.items.filter(
-      (item): item is MemberInboxSession => !("kind" in item),
+      (item): item is LaterMemberInboxSession => !("kind" in item),
     );
     const key = JSON.stringify(
       sessions.map((item) => [item.agentId, item.sessionId, item.state]),
