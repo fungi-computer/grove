@@ -1,3 +1,4 @@
+import { sessionKey } from "./inbox-identity.js";
 import {
   useCallback,
   useEffect,
@@ -22,7 +23,6 @@ import {
   listedInboxRows,
   isInPlay,
   orderInbox,
-  sessionKey,
   type InboxRow,
   type InboxUnavailableRow,
   type InboxView,

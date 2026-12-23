@@ -1,3 +1,4 @@
+import { sessionKey } from "./inbox-identity.js";
 import type { AppAgent } from "@fungi.computer/agar/agents";
 import type {
   MemberInboxItem,
@@ -324,10 +325,6 @@ export function mostRecentRow(view: InboxView): InboxRow | null {
         : latest,
     null,
   );
-}
-
-export function sessionKey(agentId: string, sessionId: string): string {
-  return `${agentId}\u0000${sessionId}`;
 }
 
 /** Whether the member can read, send to and manage the Agent's conversations. */

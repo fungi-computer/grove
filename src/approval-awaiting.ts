@@ -1,6 +1,6 @@
 import { approvals } from "@fungi.computer/agar/approvals";
 import type { CapabilityDirectory } from "@fungi.computer/agar";
-import { sessionKey } from "./inbox-model.js";
+import { sessionKey } from "./inbox-identity.js";
 import { useEffect, useState } from "react";
 
 /** How often a running tool call is asked what it is waiting on. */

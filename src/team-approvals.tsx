@@ -13,7 +13,7 @@ const ApprovalRequestCard = lazyGroveModule(async () => {
   const module = await import("./approval-owners.js");
   return module.ApprovalRequestCard;
 });
-import { sessionKey } from "./inbox-model.js";
+import { sessionKey } from "./inbox-identity.js";
 import { showConversationToast } from "./conversation-toast.js";
 
 /** Team requests whose Sessions have no row in this member's Inbox. */

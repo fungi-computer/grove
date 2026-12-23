@@ -1388,7 +1388,12 @@ function previewSession(
       throw new Error("Stable inbox fixture needs an assistant reply");
     const workId = `preview-${input.requestId}`;
     admittedRequests.set(input.requestId, workId);
-    const sequence = snapshot.messages.length + 1;
+    const sequence =
+      Math.max(
+        0,
+        ...snapshot.messages.map((message) => message.sequence),
+        ...snapshot.terminals.map((terminal) => terminal.sequence),
+      ) + 1;
     snapshot = {
       ...snapshot,
       activity: runningActivity({
@@ -1417,8 +1422,17 @@ function previewSession(
     setTimeout(() => {
       snapshot = {
         ...snapshot,
-        cursor: `preview:${String(sequence + 1)}`,
+        cursor: `preview:${String(sequence + 2)}`,
         activity: idleActivity,
+        terminals: [
+          ...snapshot.terminals,
+          {
+            commandId: workId,
+            outcome: "completed",
+            sequence: sequence + 2,
+            diagnostic: null,
+          },
+        ],
         messages: [
           ...snapshot.messages,
           {
@@ -1651,10 +1665,10 @@ export function createGroveFixture(
             ? "queued"
             : "idle";
   const capabilities = createCapabilityRegistry();
-  // A new Team's host keeps its claims: the first conversation and the Team's
-  // one setup prompt. Frames made from one fixture share this storage.
+  // The host grants Grove its declared App storage for drafts and setup claims.
+  // Frames made from one fixture share the same member-scoped storage owner.
   const storage = createFixtureMemberStorage();
-  if (scenario === "starter") capabilities.provide(appStorage, storage);
+  capabilities.provide(appStorage, storage);
   if (scenario === "prints-panel")
     // The workbench has no media-role App; Open in Prints just resolves.
     capabilities.provide(appsOpen, {

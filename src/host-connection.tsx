@@ -3,7 +3,6 @@ import { Button } from "@fungi.computer/caps/components/button";
 import type { AppError } from "@fungi.computer/agar/errors";
 import type { AppMountState } from "@fungi.computer/agar-browser/react";
 import { createElement } from "react";
-import { DraftMirrorProvider } from "./draft-mirror-provider.js";
 import { GroveApp } from "./grove-app.js";
 
 /**
@@ -20,10 +19,7 @@ export function renderHost(
   if (state.status === "connecting") return null;
   if (state.status === "not-hosted")
     return createElement(HostFailure, { error: state.error, onRetry: retry });
-  return createElement(DraftMirrorProvider, {
-    connection: state.app,
-    children: createElement(GroveApp, { connection: state.app }),
-  });
+  return createElement(GroveApp, { connection: state.app });
 }
 
 /**

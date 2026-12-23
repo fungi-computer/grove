@@ -10,8 +10,18 @@ import { GroveViews, type GroveView } from "./grove-views.js";
 // The window's Agents, Conversations and dialogs load as their own chunk, so
 // the first paint is the loading state rather than the whole UI.
 const InboxApp = lazyGroveModule(async () => {
-  const module = await import("./inbox.js");
-  return module.InboxApp;
+  const [{ InboxApp }, { DraftMirrorProvider }] = await Promise.all([
+    import("./inbox.js"),
+    import("./draft-mirror-provider.js"),
+  ]);
+  // One mirror across all Inbox routes, retained while Approvals hides it.
+  return function InboxWithDrafts(props: GroveAppProps) {
+    return (
+      <DraftMirrorProvider connection={props.connection}>
+        <InboxApp {...props} />
+      </DraftMirrorProvider>
+    );
+  };
 });
 
 export type GroveAppProps = Readonly<{

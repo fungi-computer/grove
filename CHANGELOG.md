@@ -1,5 +1,31 @@
 # @fungi.computer/grove
 
+## 0.43.10
+
+### Patch Changes
+
+- Changes since 0.43.9:
+
+  - perf(grove): load draft storage with the inbox
+  - fix(grove): keep standing permission confirmation explicit
+  - fix(grove): name the full standing permission
+  - fix(grove): name site and fork approval choices
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.3
+  - @fungi.computer/caps@0.27.6
+  - @fungi.computer/parakeet@0.26.0
+  - @fungi.computer/session-wire@0.0.82
+  - @fungi.computer/shiitake-extensions@0.17.89
+  - @fungi.computer/shiitake@0.28.0
+  - @fungi.computer/agar-browser@0.4.6
+  - @fungi.computer/knapsack@0.6.3
+
 ## 0.43.9
 
 ### Patch Changes

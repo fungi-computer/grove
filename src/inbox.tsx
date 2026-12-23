@@ -6,7 +6,7 @@ import {
   conversationFailureMessage,
   conversationStartFailure,
   ReloadChat,
-} from "./lost-module.js";
+} from "./conversation-failure.js";
 import { useAppHeaderRef } from "@fungi.computer/caps/components/app-header";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { AppError } from "@fungi.computer/agar";

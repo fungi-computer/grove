@@ -1,6 +1,6 @@
 import { useWorkbenchWindowChrome } from "./window-chrome.fixture.js";
 import type { Story, StoryDefault } from "@ladle/react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "@fungi.computer/agar/query";
 import { GroveApp } from "../src/grove-app.js";
@@ -14,6 +14,14 @@ function Frame({
   create?: typeof createApprovalsFixture;
 }) {
   const [fixture] = useState(() => create());
+  const [standingPermissionCount, setStandingPermissionCount] = useState(0);
+  useEffect(
+    () =>
+      fixture.subscribeStandingPermission(() => {
+        setStandingPermissionCount(fixture.standingPermissionCalls.length);
+      }),
+    [fixture],
+  );
   const [client] = useState(createQueryClient);
   const chrome = useWorkbenchWindowChrome();
   const connection = useMemo(
@@ -34,6 +42,9 @@ function Frame({
       className="flex h-[calc(100dvh-2*var(--spacing-xl))] min-h-0 w-full flex-col"
       data-grove-window
     >
+      <output hidden data-grove-standing-permission-count>
+        {standingPermissionCount}
+      </output>
       {chrome.header}
       <div className="min-h-0 flex-1">
         <QueryClientProvider client={client}>
@@ -60,4 +71,27 @@ export const LongConversation: Story = () => (
       })
     }
   />
+);
+
+function standingApproval(publication: "site" | "fork") {
+  return createApprovalsFixture(
+    "timeline",
+    {
+      kind: "navigate",
+      requestId: `standing-${publication}`,
+      params: [
+        { key: "agent", value: "gardener" },
+        { key: "session", value: "gardener-1" },
+      ],
+    },
+    publication,
+  );
+}
+
+export const SiteStandingPermission: Story = () => (
+  <Frame create={() => standingApproval("site")} />
+);
+
+export const ForkStandingPermission: Story = () => (
+  <Frame create={() => standingApproval("fork")} />
 );

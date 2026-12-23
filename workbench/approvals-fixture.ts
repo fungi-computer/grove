@@ -6,57 +6,71 @@ import { createGroveFixture, type GroveScenario } from "./fixtures.js";
 export function createApprovalsFixture(
   scenario: GroveScenario = "inbox",
   openRequest: Parameters<typeof createGroveFixture>[1] = null,
+  publication?: "site" | "fork",
 ) {
   const fixture = createGroveFixture(scenario, openRequest, [], "ready");
   const now = Date.now();
-  const records = [
-    ["fern", "Fern", "my-site", "discord"],
-    ["maker", "Maker", "studio", "web"],
-    ["librarian", "Librarian", "field-notes", "discord"],
-  ].map(([agentId, displayName, site, source], index): ApprovalView => ({
-    record: {
-      recordId: String(index + 1).repeat(64),
-      requester: {
-        principalId: agentId,
-        agentId,
-        sessionId: `channel-${agentId}`,
-        displayName,
-      },
-      module: "git.team.apps",
-      operation: "site.publish",
-      access: "write",
-      description: {
-        title: `Publish ${site}`,
-        source: { kind: "channel", provider: source },
-        subject: {
-          origin: "app",
+  const rows = publication
+    ? [["gardener", "Gardener", "field-notes", "web"]]
+    : [
+        ["fern", "Fern", "my-site", "discord"],
+        ["maker", "Maker", "studio", "web"],
+        ["librarian", "Librarian", "field-notes", "discord"],
+      ];
+  const fork = publication === "fork";
+  const records = rows.map(
+    ([agentId, displayName, site, source], index): ApprovalView => ({
+      record: {
+        recordId: String(index + 1).repeat(64),
+        requester: {
+          principalId: agentId,
+          agentId,
+          sessionId: publication ? "gardener-1" : `channel-${agentId}`,
           displayName,
-          operationLabel: `Publish ${site}`,
         },
-        fields: [
-          { label: "Site", value: site },
-          { label: "Visibility", value: "public" },
-          { label: "Files", value: "12 files, 4 KB" },
-        ],
-        summary:
-          "12 files, 4 KB. Publishes the captured Site as public. Anyone with its URL can view it.",
-        inputBytes: 2,
-        inputSha256: "a".repeat(64),
+        module: "git.team.apps",
+        operation: fork ? "apps.fork" : "sites.publish",
+        access: "write",
+        description: {
+          title: fork ? "Fork an App" : `Publish ${site}`,
+          source: publication
+            ? { kind: "session" }
+            : { kind: "channel", provider: source },
+          subject: {
+            origin: "host",
+            displayName,
+            operationLabel: fork ? "Fork an App" : `Publish ${site}`,
+          },
+          fields: fork
+            ? [{ label: "App", value: "Field notes" }]
+            : [
+                { label: "Site", value: site },
+                { label: "Visibility", value: "public" },
+                { label: "Files", value: "12 files, 4 KB" },
+              ],
+          summary: fork
+            ? "Creates a Team-owned App fork and repository."
+            : "12 files, 4 KB. Publishes the captured Site as public. Anyone with its URL can view it.",
+          inputBytes: 2,
+          inputSha256: "a".repeat(64),
+        },
+        authorityFence: "fixture",
+        reversibility: fork ? "reversible" : "irreversible-external",
+        state: "pending",
+        by: null,
+        reason: null,
+        requestedAt: now - (index + 1) * 120_000,
+        expiresAt: now + 86_400_000,
+        updatedAt: now,
+        revision: 1,
       },
-      authorityFence: "fixture",
-      reversibility: "irreversible-external",
-      state: "pending",
-      by: null,
-      reason: null,
-      requestedAt: now - (index + 1) * 120_000,
-      expiresAt: now + 86_400_000,
-      updatedAt: now,
-      revision: 1,
-    },
-    inputJson: "{}",
-    canAnswer: true,
-    canSetAutoApprove: true,
-  }));
+      inputJson: "{}",
+      canAnswer: true,
+      canSetAutoApprove: true,
+    }),
+  );
+  const standingPermissionCalls: unknown[] = [];
+  const standingPermissionListeners = new Set<() => void>();
   const fullAccess = new Set<string>();
   const handle: Approvals = {
     list: () =>
@@ -88,8 +102,11 @@ export function createApprovalsFixture(
       records[records.indexOf(view)] = updated;
       return Promise.resolve({ kind: "answered", view: updated });
     },
-    setAutoApprove: () =>
-      Promise.resolve({ kind: "refused", reason: "not-eligible" }),
+    setAutoApprove: (input) => {
+      standingPermissionCalls.push(input);
+      for (const listener of standingPermissionListeners) listener();
+      return Promise.resolve({ kind: "refused", reason: "not-eligible" });
+    },
     getFullAccess: ({ agentId }) =>
       Promise.resolve({
         agentId,
@@ -107,5 +124,15 @@ export function createApprovalsFixture(
     },
   };
   fixture.capabilities.provide(approvals, handle);
-  return { ...fixture, handle };
+  return {
+    ...fixture,
+    handle,
+    standingPermissionCalls,
+    subscribeStandingPermission(listener: () => void) {
+      standingPermissionListeners.add(listener);
+      return () => {
+        standingPermissionListeners.delete(listener);
+      };
+    },
+  };
 }

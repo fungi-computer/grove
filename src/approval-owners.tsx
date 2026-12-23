@@ -1,4 +1,6 @@
 import * as Redacted from "effect/Redacted";
+import { visibleApprovalText } from "@fungi.computer/approvals/text";
+import { interactionTitleLimit } from "@fungi.computer/whistle/wire";
 import { approvals } from "@fungi.computer/agar/approvals";
 import type { CapabilityDirectory } from "@fungi.computer/agar";
 import {
@@ -28,6 +30,26 @@ import {
 
 const answerFailure =
   "Couldn't send your answer. It may not have been recorded.";
+
+/** A standing grant still covers the whole Publish Apps family. */
+function publicationCoverage(
+  operation: string | undefined,
+): string | undefined {
+  switch (operation) {
+    case "sites.publish":
+      return "publishing Sites, and also Apps, forks and Team dashboard changes";
+    case "apps.fork":
+      return "forking Apps, and also other Apps, Sites and Team dashboard changes";
+    case "apps.publish":
+      return "recording App Releases, and also Apps, forks, Sites and Team dashboard changes";
+    case "apps.accept":
+      return "accepting App Releases, and also Apps, forks, Sites and Team dashboard changes";
+    case "apps.dashboard":
+      return "changing the Team dashboard, and also Apps, forks and Sites";
+    default:
+      return undefined;
+  }
+}
 
 /**
  * One pending record, owned for as long as the conversation lists it, whether
@@ -74,10 +96,21 @@ function ApprovalOwner({
   }, [capabilities, recordId, show]);
   const answerable =
     view?.canAnswer === true && view.record.state === "pending";
-  const family = view?.canSetAutoApprove === true;
   const module = view?.record.module;
   const access = view?.record.access;
   const appName = view?.record.description.subject?.displayName ?? "this App";
+  const agentName = visibleApprovalText(
+    view?.record.requester.displayName ?? "this Agent",
+  );
+  const namedTitle = `Give ${agentName} the Publish Apps permission?`;
+  const fullNameFits = namedTitle.length <= interactionTitleLimit;
+  const permissionTitle = fullNameFits
+    ? namedTitle
+    : "Give this Agent the Publish Apps permission?";
+  const coverage = publicationCoverage(view?.record.operation);
+  const family =
+    view?.canSetAutoApprove === true &&
+    (module !== "git.team.apps" || coverage !== undefined);
   const source = useMemo<ApprovalSource | undefined>(() => {
     if (!answerable) return undefined;
     return {
@@ -115,15 +148,22 @@ function ApprovalOwner({
           : {
               label:
                 module === "git.team.apps"
-                  ? `Always allow ${appName} to publish Apps`
+                  ? "Always allow (gives the Publish Apps permission)"
                   : `Always allow ${appName} to ${access === "write" ? "make changes" : "act outside Fungi"}`,
-              summary:
+              confirmation:
                 module === "git.team.apps"
-                  ? `Give ${appName} the Publish Apps permission for this Team. App customization, Site publishing and Team dashboard changes can run without these cards. You can revoke this in the Agent’s Connectors permissions.`
+                  ? {
+                      title: permissionTitle,
+                      label: "Give permission",
+                    }
+                  : undefined,
+              summary:
+                module === "git.team.apps" && coverage !== undefined
+                  ? `This covers ${coverage}, without asking again. You can take it back in the Agent’s Connectors permissions.${fullNameFits ? "" : ` Agent: ${agentName}.`}`
                   : undefined,
               activeSummary:
                 module === "git.team.apps"
-                  ? `Publish Apps is on for ${appName}. Approve this action to continue.`
+                  ? `Publish Apps is on for ${agentName}. Approve this action to continue.`
                   : undefined,
               enable: async () => {
                 const result = await capabilities
@@ -133,7 +173,12 @@ function ApprovalOwner({
                     family: { module, access },
                     enabled: true,
                   });
-                return result.kind === "updated";
+                if (result.kind === "updated") return true;
+                store.toast({
+                  variant: "error",
+                  message: approvalRefusal(result.reason, "always-allow"),
+                });
+                return false;
               },
             },
     };
@@ -145,7 +190,12 @@ function ApprovalOwner({
     module,
     access,
     appName,
+    agentName,
+    permissionTitle,
+    fullNameFits,
+    coverage,
     show,
+    store,
   ]);
   // A member who cannot answer is told once, in a line beside a composer that
   // stays usable: the request waits for someone who can.
