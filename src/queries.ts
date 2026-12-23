@@ -27,7 +27,8 @@ import type { FullAccessState } from "@fungi.computer/approvals";
 import { capabilityQuery, queryKeys } from "@fungi.computer/agar/query";
 import type { MemberInboxSession } from "@fungi.computer/agar/inbox";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useInstructionsEditing } from "./agent-instructions-editing.js";
 
 /** The host owns directory and inbox data; Query owns their shared lifetime. */
 function useConversationData(app: AppRoot | null) {
@@ -219,10 +220,31 @@ export function useAgentExtensions(
   return { canUse, read, change };
 }
 
-/** The AGENTS.md on the open Agent's Home Computer, readable and savable by its owner. */
+/** One Agent's Sessions and their states: it changes when a turn starts or ends. */
+export function agentTurns(
+  items: ReturnType<typeof useMemberInbox>["items"],
+  agentId: string | null,
+): string {
+  return items
+    .flatMap((item) =>
+      "kind" in item || item.agentId !== agentId
+        ? []
+        : [`${item.sessionId}:${item.state}`],
+    )
+    .sort()
+    .join(" ");
+}
+
+/**
+ * The AGENTS.md on the open Agent's Home Computer, readable and savable by its
+ * owner. No Computer state is pushed to a page, so a read that failed is made
+ * again when a turn of this Agent starts or ends (`turns`, from the pushed
+ * Inbox) and when the person comes back to the window; it is never polled.
+ */
 export function useAgentInstructions(
   app: AppRoot | null,
   agentId: string | null,
+  turns: string,
 ) {
   const client = useQueryClient();
   const canUse = app?.capabilities.has(agentInstructions) === true;
@@ -237,7 +259,25 @@ export function useAgentInstructions(
     // is an ordinary choice and never starts a poll.
     refetchInterval: (query) =>
       query.state.data?.homeRepair?.state === "pending" ? 1000 : false,
+    refetchOnWindowFocus: (query) => query.state.status === "error",
   });
+  const { refetch } = read;
+  useEffect(() => {
+    const now = client.getQueryState(
+      queryKeys.of(app, "agent-instructions", agentId ?? "none"),
+    );
+    if (now?.status === "error") void refetch();
+  }, [client, app, agentId, turns, refetch]);
+  // A read under way clears its error, so the reason is held until a file
+  // arrives; otherwise every turn would show "starting" in its place.
+  const [held, setHeld] = useState<{ agentId: string | null; error: Error }>();
+  const failure =
+    read.data !== undefined
+      ? null
+      : (read.error ?? (held?.agentId === agentId ? held.error : null));
+  if (failure !== null && failure !== held?.error)
+    setHeld({ agentId, error: failure });
+  else if (failure === null && held !== undefined) setHeld(undefined);
   const save = useMutation({
     mutationFn: (input: {
       agentId: string;
@@ -254,7 +294,7 @@ export function useAgentInstructions(
       );
     },
   });
-  return { canUse, read, save };
+  return { canUse, read, failure, save, ...useInstructionsEditing(agentId) };
 }
 
 /** One Agent's Full access: whether it is on, and whether this member may change it. */

@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from "react";
+import { useCallback, useRef, type RefObject } from "react";
 import type {
   AppAgentComputerChoice,
   AppAgentCreateInput,
@@ -39,7 +39,15 @@ export function CreateAgentDialog({
   onClose: () => void;
   returnFocus: RefObject<HTMLElement>;
 }) {
-  const input = useRef<HTMLInputElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement | null>(null);
+  // The dialog places focus once, as it opens. Behind the Computers load the
+  // name field arrives later, and takes focus only while the dialog itself
+  // still holds it: a person who has moved on keeps their place.
+  const attachName = useCallback((field: HTMLInputElement | null) => {
+    input.current = field;
+    if (field?.ownerDocument.activeElement === popup.current) field.focus();
+  }, []);
   return (
     <Dialog
       open={open}
@@ -48,6 +56,7 @@ export function CreateAgentDialog({
       }}
     >
       <DialogContent
+        ref={popup}
         className="flex flex-col gap-lg"
         initialFocus={input}
         finalFocus={returnFocus}
@@ -74,7 +83,7 @@ export function CreateAgentDialog({
             computersUnavailable={
               computers.status === "unavailable" ? computers.message : null
             }
-            inputRef={input}
+            inputRef={attachName}
             error={error}
             addCredit={addCredit}
             onCancel={onClose}

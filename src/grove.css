@@ -7,25 +7,20 @@
   height: 100dvh;
 }
 
-/* The date and delete control occupy separate flex tracks, including while the
-   control is hidden. The row is two lines of text, so it is 40px, not a
-   one-line 32px row. */
-.inbox-row {
-  height: 2.5rem;
-  min-height: 0;
-  padding-block: 0;
-}
+/* Caps owns compact row heights: 32px with a mouse, 44px for touch.
+   Date and deletion keep separate flex tracks even while a control is hidden. */
 .inbox-row .caps-action-row-label {
   font-size: 0.75rem;
   line-height: 1.125rem;
 }
 .inbox-row .caps-action-row-description {
+  flex-shrink: 0;
+  max-width: 9ch;
   font-size: 0.6875rem;
   line-height: 1rem;
 }
 .inbox-row .caps-action-row-copy {
   flex-basis: 0;
-  flex-direction: column;
 }
 .inbox-row .caps-action-row-trailing {
   width: auto;
@@ -53,8 +48,36 @@
   }
 }
 
+/* In a very narrow rail the title keeps priority over Agent metadata. */
+@container inbox-row (width < 14rem) {
+  .inbox-row .caps-action-row-description {
+    display: none;
+  }
+}
+
 @container inbox-row (width < 128px) {
   .caps-action-row-trailing {
     display: none;
+  }
+}
+
+/* On a phone All needs both facts without taking width from the title.
+   Filtered rows and wider App views keep Caps' one-line compact layout. */
+@media (width < 640px) and (pointer: coarse) {
+  .inbox-session .inbox-row.caps-action-row:has(.caps-action-row-description) {
+    min-height: var(--caps-touch-target);
+  }
+  .inbox-session
+    .inbox-row.caps-action-row:has(.caps-action-row-description)
+    .caps-action-row-copy {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 0;
+  }
+  .inbox-session .inbox-row.caps-action-row .caps-action-row-description {
+    display: block;
+    max-width: none;
+    margin-inline-end: 0;
   }
 }

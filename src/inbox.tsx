@@ -82,6 +82,7 @@ import {
   setupPromptText,
 } from "./setup-prompt.js";
 import {
+  agentTurns,
   useInboxData,
   useAgentInstructions,
   useAgentExtensions,
@@ -113,11 +114,9 @@ import {
 } from "./grove-layout.js";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import {
-  CreditCard,
   MessageSquarePlus,
   PanelLeftOpen,
   Plus,
-  RotateCw,
   ShieldCheck,
   SquarePen,
 } from "lucide-react";
@@ -1056,6 +1055,7 @@ function ConnectedInbox({
   const instructions = useAgentInstructions(
     connection,
     facetAgent?.agentId ?? null,
+    agentTurns(inbox.items, facetAgent?.agentId ?? null),
   );
   const extensions = useAgentExtensions(
     connection,
@@ -1166,7 +1166,11 @@ function ConnectedInbox({
   const pickerAgentId = selectedAgentId ?? agentFilterId;
   const pickerAgent =
     pickerAgentId === null ? undefined : agentById.get(pickerAgentId);
-  const homeInstructions = useAgentInstructions(connection, pickerAgentId);
+  const homeInstructions = useAgentInstructions(
+    connection,
+    pickerAgentId,
+    agentTurns(inbox.items, pickerAgentId),
+  );
   const changingHome = useRef(false);
   const failedHome = useRef<{
     target: OpenConversation;
@@ -1743,25 +1747,6 @@ function ConnectedInbox({
     };
   }, [connection, canCreateAgent, openCreation]);
 
-  // The Hub offers an owner their starter Agent while it reads the directory,
-  // so an owner whose directory still comes back empty was refused it.
-  const starterRefused =
-    connection !== null &&
-    canCreateAgent &&
-    !directoryLoading &&
-    !modelsMissing &&
-    !error &&
-    agents.length === 0;
-  const starterPending = directory.isFetching;
-  useEffect(() => {
-    if (starterRefused)
-      showConversationToast(connection.ui, {
-        variant: "error",
-        message:
-          "Your first Agent couldn't be set up: the Hub returned no Agents for this Team. Check your Team's credit, then try again.",
-      });
-  }, [starterRefused, connection]);
-
   // The failed conversation read says why, once: in the list where the list is
   // on screen, else in the pane (a phone's list is a closed sheet, and the
   // desktop list can be hidden), so it never shows twice or not at all.
@@ -1954,7 +1939,15 @@ function ConnectedInbox({
                     agentId={facetAgent.agentId}
                     name={facetAgent.name}
                     file={instructions.read.data}
-                    loading={instructions.read.isPending}
+                    waiting={
+                      instructions.read.failureReason?.code ===
+                      "COMPUTER_REFUSED"
+                    }
+                    reading={instructions.read.isFetching}
+                    failure={instructions.failure}
+                    editing={instructions.editing}
+                    open={instructions.open}
+                    change={instructions.change}
                     save={saveInstructions}
                     reload={reloadInstructions}
                     notify={notifyInstructions}
@@ -2079,9 +2072,10 @@ function ConnectedInbox({
                     viewport={listViewport}
                     view={view}
                     agents={agentById}
+                    agentFilterId={agentFilterId}
                     loading={loadingSessions || websites.loading}
                     failed={!!error || inboxFailed || websites.failed}
-                    showEmptyState={!modelsMissing}
+                    showEmptyState={!modelsMissing && agents.length > 0}
                     pendingSelection={pendingSelection}
                     selectedAgentId={selectedAgentId}
                     selectedSessionId={starting ? null : selectedSessionId}
@@ -2201,25 +2195,10 @@ function ConnectedInbox({
               canCreateAgent
                 ? [
                     {
-                      label: "Create an Agent",
+                      label: "New Agent",
                       icon: <Plus />,
                       onSelect: () => {
                         openCreation("agent");
-                      },
-                    },
-                    {
-                      label: "Try again",
-                      icon: <RotateCw />,
-                      pending: starterPending,
-                      onSelect: () => {
-                        void directory.refetch();
-                      },
-                    },
-                    {
-                      label: "Open billing",
-                      icon: <CreditCard />,
-                      onSelect: () => {
-                        void connection.ui.openTeamBilling();
                       },
                     },
                   ]
@@ -2275,7 +2254,7 @@ function ConnectedInbox({
                 : canCreateAgent
                   ? [
                       {
-                        label: "Create an Agent",
+                        label: "New Agent",
                         icon: <Plus />,
                         onSelect: () => {
                           openCreation("agent");

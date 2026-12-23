@@ -1,5 +1,47 @@
 # @fungi.computer/grove
 
+## 0.43.9
+
+### Patch Changes
+
+- Changes since 0.43.8:
+
+  - fix(grove): ignore a late answer to an earlier Instructions edit
+  - fix(grove): keep typed Instructions while the file is read again
+  - fix(grove): keep website rows out of phone agent layout
+  - fix(grove): keep phone titles readable and focus neutral
+  - fix(grove): open Instructions while the Computer starts and say why not
+  - fix(grove): respect agent filters in unavailable rows
+  - fix(grove): align conversations and composer controls
+  - fix(tourtois): tighten desktop rows and launcher editing
+  - fix(grove): focus the new agent name when it arrives after loading
+  - fix(approvals): preserve reviewed text and require explicit choices
+  - fix(billing): telling that credit ran out never changes the answer
+  - fix(conversations): tighten approvals and empty states
+  - fix(grove): use public types for goal prompts
+  - fix(grove): avoid false starter failure notices
+  - fix(grove): show a plain setup ending and full goal details
+  - fix(caps): let attachment pickers shrink inside the status bar
+  - fix(parakeet): keep prose margins inside each message
+  - fix(parakeet): focus the rounded composer surface
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.2
+  - @fungi.computer/approvals@0.6.11
+  - @fungi.computer/caps@0.27.5
+  - @fungi.computer/knapsack@0.6.2
+  - @fungi.computer/parakeet@0.25.20
+  - @fungi.computer/shiitake-extensions@0.17.88
+  - @fungi.computer/shiitake@0.27.12
+  - @fungi.computer/agar-browser@0.4.5
+  - @fungi.computer/session-wire@0.0.81
+
 ## 0.43.8
 
 ### Patch Changes

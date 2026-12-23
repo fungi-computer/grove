@@ -500,6 +500,12 @@ export const OwnerStatesConversation = () => (
 /** Many rows waiting, failed, finished and working across three Agents. */
 export const ManyWaiting = () => <Workbench scenario="many-waiting" />;
 /** Everything seen and nothing running: no badges. */
+export const InstructionsStarting = () => (
+  <Workbench scenario="instructions-starting" />
+);
+export const InstructionsRefused = () => (
+  <Workbench scenario="instructions-refused" />
+);
 export const AllClear = () => <Workbench scenario="all-clear" />;
 PublishedGame.msw = [
   msw.http.get("https://games.example.test/api/games/tiny-frog-hop", () =>

@@ -166,7 +166,8 @@ export function CreateAgentForm({
   const submit = (
     <Button
       type="submit"
-      className="shrink-0 disabled:-outline-offset-1"
+      className="shrink-0 whitespace-nowrap disabled:-outline-offset-1"
+      size="sm"
       variant="primary"
       loading={submitting}
       disabled={submitting || !canSubmit || !dirty}
@@ -180,10 +181,12 @@ export function CreateAgentForm({
       layout="columns"
       aria-label="Create Agent"
       footer={
-        <FormFooter divider={false} error={addCredit === null ? error : null}>
+        <div className="flex flex-col gap-xs">
           <Button
             type="button"
             variant="ghost"
+            size="sm"
+            className="self-start whitespace-nowrap"
             aria-expanded={moreOpen}
             onClick={() => {
               setMoreOpen((open) => !open);
@@ -191,16 +194,20 @@ export function CreateAgentForm({
           >
             {moreOpen ? "Fewer options" : "More options"}
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={submitting}
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
-          {submit}
-        </FormFooter>
+          <FormFooter divider={false} error={addCredit === null ? error : null}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="whitespace-nowrap"
+              disabled={submitting}
+              onClick={onCancel}
+            >
+              Cancel
+            </Button>
+            {submit}
+          </FormFooter>
+        </div>
       }
       onSubmitCapture={(event) => {
         if (Option.isNone(readName(model.form.state.values.name)))

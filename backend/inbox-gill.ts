@@ -20,7 +20,6 @@ const stateTones = {
   needs_you: "warning",
   running: "info",
   errored: "error",
-  done: "success",
 } as const;
 
 /** The ordinary listInbox method supplies this projection in the same read frame. */
@@ -53,10 +52,6 @@ export const inboxGill = defineAppGill({
       const row: RowV1 = {
         id: memberInboxKey(item.agentId, item.sessionId),
         title: item.title || "New conversation",
-        status: {
-          label: inboxStatusCopy[item.state],
-          tone: stateTones[item.state],
-        },
         open: {
           params: [
             { key: "agent", value: item.agentId },
@@ -64,14 +59,24 @@ export const inboxGill = defineAppGill({
           ],
         },
       };
-      return item.unseen ? { ...row, detail: "Unseen" } : row;
+      if (item.state !== "done")
+        Object.assign(row, {
+          status: {
+            label:
+              item.state === "needs_you"
+                ? "Needs you"
+                : inboxStatusCopy[item.state],
+            tone: stateTones[item.state],
+          },
+        } satisfies Pick<RowV1, "status">);
+      return item.unseen ? { ...row, tone: "attention" } : row;
     });
     for (const item of view.unavailable)
       rows.push({
         id: memberInboxKey(item.agentId, item.sessionId),
         title: "Conversation unavailable",
         detail: "This saved conversation could not be read",
-        status: { label: "Unavailable", tone: "warning" },
+        status: { label: "Failed", tone: "error" },
       });
     const continuation = data.next === null ? {} : { next: data.next };
     return rows.length === 0

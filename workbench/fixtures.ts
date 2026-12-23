@@ -9,6 +9,10 @@ import { homeContract } from "@fungi.computer/shiitake-extensions/home";
 import { z } from "zod";
 import { almanacContract } from "@fungi.computer/shiitake-extensions/almanac";
 import type { SetupState } from "@fungi.computer/agar";
+import {
+  appFailureToError,
+  homeInstructionsFailure,
+} from "@fungi.computer/agar/failure";
 import { seededAvatar } from "@fungi.computer/sprite/avatar";
 import {
   AppError,
@@ -152,10 +156,16 @@ type SlowOpenGate = {
 };
 declare global {
   var groveSlowOpen: SlowOpenGate | undefined;
+  /** A proof that installs this gate holds the Team's Computers until it releases them. */
+  var groveSlowComputers: { release?: () => void } | undefined;
 }
 export type GroveScenario =
   | "home-switch"
   | "home-upgrade-failed"
+  /** Gardener's Computer has no capacity until the person tries again. */
+  | "instructions-refused"
+  /** Gardener's Computer is still starting for the first reads. */
+  | "instructions-starting"
   | "home-upgrade-pending"
   | "command-retry"
   | "queued-recall"
@@ -2042,8 +2052,13 @@ export function createGroveFixture(
               createdAt: 1,
             }),
       // Two Team Computers, so New Agent shows the picker on the newest.
-      computers: () =>
-        Promise.resolve([
+      computers: async () => {
+        const gate = globalThis.groveSlowComputers;
+        if (gate)
+          await new Promise<void>((release) => {
+            gate.release = release;
+          });
+        return [
           ...(homeSwitch
             ? [
                 {
@@ -2059,7 +2074,8 @@ export function createGroveFixture(
             name: "Travel laptop",
             createdAt: 2,
           },
-        ]),
+        ];
+      },
       create: ({ name, avatar }) => {
         if (scenario === "unfunded")
           return Promise.reject(
@@ -2256,8 +2272,37 @@ export function createGroveFixture(
       },
     });
     let librarianSaves = 0;
+    // One read is asked four times before the person hears why it failed.
+    let refusals =
+      scenario === "instructions-refused"
+        ? 4
+        : scenario === "instructions-starting"
+          ? 3
+          : 0;
     capabilities.provide(agentInstructions, {
-      read: ({ agentId }) => Promise.resolve(view(agentId)),
+      read: ({ agentId }) => {
+        if (agentId === "gardener" && refusals > 0) {
+          refusals -= 1;
+          return Promise.reject(
+            appFailureToError(
+              homeInstructionsFailure(
+                "read",
+                scenario === "instructions-refused"
+                  ? "capacity"
+                  : "starting_timeout",
+              ),
+            ),
+          );
+        }
+        if (agentId === "gardener" && scenario === "instructions-starting")
+          return new Promise((resolve) => {
+            // The host holds this read until the Computer is up.
+            setTimeout(() => {
+              resolve(view(agentId));
+            }, 3_000);
+          });
+        return Promise.resolve(view(agentId));
+      },
       set: ({ agentId, expectedContent, content }) => {
         if (view(agentId).home === null)
           return Promise.reject(

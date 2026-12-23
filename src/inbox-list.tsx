@@ -111,6 +111,7 @@ export function InboxList({
   viewport,
   view,
   agents,
+  agentFilterId,
   loading,
   failed,
   showEmptyState,
@@ -128,6 +129,7 @@ export function InboxList({
   viewport: RefObject<HTMLDivElement>;
   view: InboxView;
   agents: ReadonlyMap<string, AppAgent>;
+  agentFilterId: string | null;
   loading: boolean;
   failed: boolean;
   showEmptyState: boolean;
@@ -143,6 +145,7 @@ export function InboxList({
   /** Conversations with an approval parked for a person, by `sessionKey`. */
   awaitingApproval: ReadonlySet<string>;
 }) {
+  const showAgent = agentFilterId === null;
   const openKey =
     selectedAgentId !== null && selectedSessionId !== null
       ? sessionKey(selectedAgentId, selectedSessionId)
@@ -351,11 +354,16 @@ export function InboxList({
                 />
               ) : row.kind === "unavailable" ? (
                 agent ? (
-                  <UnavailableSessionRow agent={agent} row={row.session} />
+                  <UnavailableSessionRow
+                    agent={agent}
+                    row={row.session}
+                    showAgent={showAgent}
+                  />
                 ) : null
               ) : agent ? (
                 <SessionRow
                   agent={agent}
+                  showAgent={showAgent}
                   session={row.session}
                   attention={row.session.unseen}
                   awaitingApproval={awaitingApproval.has(
@@ -395,6 +403,7 @@ export function InboxList({
 
 function SessionRow({
   agent,
+  showAgent,
   session,
   attention,
   awaitingApproval,
@@ -405,6 +414,7 @@ function SessionRow({
   deleting,
 }: {
   agent: AppAgent;
+  showAgent: boolean;
   session: InboxRow;
   attention: boolean;
   awaitingApproval: boolean;
@@ -476,7 +486,7 @@ function SessionRow({
         data-status={session.state}
         data-testid="inbox-session-row"
         density="compact"
-        description={agentLabel(agent)}
+        description={showAgent ? agentLabel(agent) : undefined}
         label={session.title || "New conversation"}
         onClick={onSelect}
         trailing={activity}
@@ -501,15 +511,18 @@ function SessionRow({
 function UnavailableSessionRow({
   agent,
   row,
+  showAgent,
 }: {
   agent: AppAgent;
   row: InboxUnavailableRow;
+  showAgent: boolean;
 }): React.JSX.Element {
   return (
     <div
       className="inbox-row is-unavailable flex w-full items-center gap-2 rounded-field border-(length:--border) border-transparent px-2 text-left text-base-content"
       data-session-id={row.sessionId}
       data-testid="inbox-unavailable-row"
+      aria-label={`Conversation unavailable — ${agentLabel(agent)}`}
       role="group"
     >
       <span className="inbox-row-copy flex min-w-0 flex-1 flex-col">
@@ -517,8 +530,12 @@ function UnavailableSessionRow({
           Conversation unavailable
         </strong>
         <small className="truncate text-[0.6875rem] leading-3 text-(--stipe-fg-muted)">
-          {agentLabel(agent)} <span aria-hidden="true">·</span> This saved
-          conversation could not be read.
+          {showAgent ? (
+            <>
+              {agentLabel(agent)} <span aria-hidden="true">·</span>{" "}
+            </>
+          ) : null}
+          This saved conversation could not be read.
         </small>
       </span>
       <span className="inbox-row-activity flex shrink-0 items-center text-[0.6875rem]">
