@@ -47,6 +47,7 @@ export function useWebsiteInbox(
             onPending: () => undefined,
             onConversation: setOpen,
             onError,
+            reportsSelection: false,
           }),
     [app, client, services, onError],
   );

@@ -32,7 +32,9 @@ export function TeamNotices({ app }: { app: AppRoot | null }) {
       }
     },
   });
-  if (!notices.isError && !notices.data?.items.length) return null;
+  const unread = notices.data?.unread ?? 0;
+  if (!notices.isError && !notices.data?.items.length && !notices.data?.unread)
+    return null;
   return (
     <section aria-label="Team notices" className="min-h-0 shrink-0">
       <ScrollArea className="max-h-52 border-b border-base-300">
@@ -50,19 +52,32 @@ export function TeamNotices({ app }: { app: AppRoot | null }) {
                     size="compact"
                     tone="warning"
                     label={
-                      "kind" in notice
+                      notice.kind === "seller-closed"
                         ? "Seller closed"
                         : "Installed App safety notice"
                     }
                   />
                   <p className="m-0 col-start-2 text-sm [overflow-wrap:anywhere]">
-                    {"kind" in notice
+                    {notice.kind === "seller-closed"
                       ? `${notice.sellerName} closed. Your installation of ${notice.displayName} continues; no new purchases are available.`
                       : `${notice.displayName} was removed. Fungi will disable it on your Team.`}
                   </p>
                 </div>
               </DataRow>
             ))}
+            {unread > 0 ? (
+              <DataRow>
+                <Status
+                  size="compact"
+                  tone="warning"
+                  label={
+                    unread === 1
+                      ? "1 notice could not be read. Update Grove to see it."
+                      : `${String(unread)} notices could not be read. Update Grove to see them.`
+                  }
+                />
+              </DataRow>
+            ) : null}
           </DataList>
         )}
         {notices.data?.next ? (

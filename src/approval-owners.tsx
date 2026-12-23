@@ -5,6 +5,7 @@ import { approvals } from "@fungi.computer/agar/approvals";
 import type { CapabilityDirectory } from "@fungi.computer/agar";
 import {
   MAX_APPROVAL_DENIAL_NOTE_LENGTH,
+  approvalDisplayText,
   type ApprovalView,
   type ApprovalAnswerInput,
 } from "@fungi.computer/approvals";
@@ -301,12 +302,17 @@ export function ApprovalRequestCard({
   }).content;
   const fields = record.description.fields ?? [];
   const origin = record.description.source;
-  const source =
+  const sourceLabel =
     origin?.kind === "channel"
-      ? `${origin.provider.charAt(0).toUpperCase()}${origin.provider.slice(1)} channel`
+      ? `Outside · ${origin.provider.charAt(0).toUpperCase()}${origin.provider.slice(1)} channel`
       : origin?.kind === "session"
         ? "Agent Session"
-        : "Not recorded";
+        : "Origin unknown";
+  const source = approvalDisplayText(
+    origin !== undefined && "via" in origin && origin.via?.length
+      ? `${sourceLabel} · via ${origin.via.join(" → ")}`
+      : sourceLabel,
+  );
   const action =
     record.description.subject?.operationLabel ??
     `${record.module}.${record.operation}`;

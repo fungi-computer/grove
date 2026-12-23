@@ -6,7 +6,8 @@ import {
   defineAppMethod,
 } from "@fungi.computer/agar/backend-definition";
 import {
-  memberInboxItemSchema,
+  laterMemberInboxItemSchema,
+  laterMemberInboxPageSchema,
   inboxVisitResultSchema,
 } from "@fungi.computer/agar/inbox";
 import { inboxGill } from "./inbox-gill.js";
@@ -39,7 +40,7 @@ const pageInput = z.strictObject({
 });
 const target = z.strictObject({ agentId: id, sessionId: id });
 const item = z.fromJSONSchema(
-  Schema.toJsonSchemaDocument(memberInboxItemSchema).schema,
+  Schema.toJsonSchemaDocument(Schema.toType(laterMemberInboxItemSchema)).schema,
 );
 const pageOutput = z.strictObject({
   items: z.array(item).max(200),
@@ -51,9 +52,12 @@ const readPage = async (
   context: GroveMethodContext,
 ) => {
   if (!context.env.INBOX) throw new Error("Inbox access is not granted");
-  return pageOutput.parse(
+  // The host may be of a later release than this backend; Grove's own answer is
+  // of this one.
+  const page = Schema.decodeUnknownSync(laterMemberInboxPageSchema)(
     await context.env.INBOX.page({ after: input.after ?? null }),
   );
+  return { ...page, items: [...page.items] };
 };
 const sendOutput = z.union([
   z.strictObject({ status: z.literal("accepted"), commandId: id }),
@@ -73,10 +77,9 @@ export const appBackend = defineAppBackend<GroveMethodContext>({
         const page = await readPage(input, context);
         return {
           ...page,
-          items: page.items.filter((row) => {
-            const item = Schema.decodeUnknownSync(memberInboxItemSchema)(row);
-            return !("kind" in item) && item.agentId === input.agentId;
-          }),
+          items: page.items.filter(
+            (item) => !("kind" in item) && item.agentId === input.agentId,
+          ),
         };
       },
     }),

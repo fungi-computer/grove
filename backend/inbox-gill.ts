@@ -2,17 +2,20 @@ import type { RowV1, GillResponse } from "@fungi.computer/gills";
 import * as Schema from "effect/Schema";
 import { defineAppGill } from "@fungi.computer/agar/gills";
 import {
-  memberInboxItemSchema,
+  laterMemberInboxItemSchema,
   memberInboxKey,
 } from "@fungi.computer/agar/inbox";
 import {
   buildInboxSessionView,
   inboxStatusCopy,
   listedInboxRows,
+  unknownRowsCopy,
 } from "../src/inbox-model.js";
 
 const page = Schema.Struct({
-  items: Schema.Array(memberInboxItemSchema).check(Schema.isMaxLength(200)),
+  items: Schema.Array(Schema.toType(laterMemberInboxItemSchema)).check(
+    Schema.isMaxLength(200),
+  ),
   next: Schema.NullOr(Schema.String),
   cursor: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
 });
@@ -20,6 +23,7 @@ const stateTones = {
   needs_you: "warning",
   running: "info",
   errored: "error",
+  unknown: "neutral",
 } as const;
 
 /** The ordinary listInbox method supplies this projection in the same read frame. */
@@ -38,7 +42,11 @@ export const inboxGill = defineAppGill({
     );
     const view = buildInboxSessionView(data.items);
     const listed = listedInboxRows(view);
-    if (listed.length === 0 && view.unavailable.length > 0)
+    if (
+      listed.length === 0 &&
+      view.unavailable.length > 0 &&
+      view.unknownRows === 0
+    )
       return {
         viewId: "inbox",
         title: "Inbox",
@@ -77,6 +85,13 @@ export const inboxGill = defineAppGill({
         title: "Conversation unavailable",
         detail: "This saved conversation could not be read",
         status: { label: "Failed", tone: "error" },
+      });
+    if (view.unknownRows > 0)
+      rows.push({
+        // A page counts its own rows, so each page has its own line.
+        id: `unknown:${data.next?.slice(-256) ?? "end"}`,
+        title: unknownRowsCopy(view.unknownRows),
+        detail: `Update Grove to see ${view.unknownRows === 1 ? "it" : "them"}.`,
       });
     const continuation = data.next === null ? {} : { next: data.next };
     return rows.length === 0
