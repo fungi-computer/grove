@@ -20,7 +20,7 @@ export const inboxStatusCopy = {
   running: "Working",
   errored: "Failed",
   done: "Done",
-  unknown: "Status not known",
+  unknown: "Unknown",
 } satisfies Record<InboxSession["state"], string>;
 
 export type InboxShelf = "active" | "settled";

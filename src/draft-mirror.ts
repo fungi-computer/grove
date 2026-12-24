@@ -5,11 +5,26 @@ import {
   type AppStorageWatch,
   type ResolvedAppStorage,
 } from "@fungi.computer/agar/storage";
-import type { ParakeetDraftIdentity } from "@fungi.computer/parakeet/headless";
+import type {
+  ParakeetDraftIdentity,
+  UnsentPrompt,
+} from "@fungi.computer/parakeet/headless";
 
+const unsentSchema = z.object({
+  requestId: z.string().min(1),
+  text: z.string(),
+  delivery: z.enum(["steer", "followUp"]),
+  images: z.number().int().nonnegative(),
+});
 const recordSchema = z.object({
   entries: z.array(
-    z.object({ agentId: z.string(), sessionId: z.string(), text: z.string() }),
+    z.object({
+      agentId: z.string(),
+      sessionId: z.string(),
+      text: z.string(),
+      // Messages sent here that no Agent confirmed; absent when there are none.
+      unsent: z.array(unsentSchema).optional(),
+    }),
   ),
 });
 type Entry = z.infer<typeof recordSchema>["entries"][number];
@@ -17,6 +32,8 @@ const keyOf = (owner: ParakeetDraftIdentity) =>
   JSON.stringify([owner.agentId, owner.sessionId]);
 const textIn = (entries: Entry[], owner: ParakeetDraftIdentity) =>
   entries.find((entry) => keyOf(entry) === keyOf(owner))?.text ?? "";
+const unsentKey = (entry: Entry | undefined) =>
+  JSON.stringify((entry?.unsent ?? []).map(({ requestId }) => requestId));
 export type DraftSaveStatus =
   "loading" | "restored" | "saving" | "saved" | "not-saved";
 
@@ -142,6 +159,15 @@ export class DraftMirror {
     );
   }
 
+  /** Messages this conversation sent that no Agent had confirmed. */
+  unsent(owner: ParakeetDraftIdentity): readonly UnsentPrompt[] {
+    const key = keyOf(owner);
+    const entry =
+      this.current.get(key) ??
+      this.entries.find((candidate) => keyOf(candidate) === key);
+    return entry?.unsent ?? [];
+  }
+
   attach(owner: ParakeetDraftIdentity) {
     const key = keyOf(owner);
     this.mounted.set(key, (this.mounted.get(key) ?? 0) + 1);
@@ -168,12 +194,21 @@ export class DraftMirror {
       : "saved";
   }
 
-  stage(owner: ParakeetDraftIdentity, text: string) {
+  stage(
+    owner: ParakeetDraftIdentity,
+    text: string,
+    unsent: readonly UnsentPrompt[] = [],
+  ) {
     if (this.closed || !this.ready) return;
-    const previous = this.text(owner);
-    this.current.set(keyOf(owner), { ...owner, text });
-    if (text === previous) return;
-    this.desired.set(keyOf(owner), { ...owner, text });
+    const entry: Entry = { ...owner, text };
+    if (unsent.length > 0) entry.unsent = [...unsent];
+    const same =
+      text === this.text(owner) &&
+      unsentKey(entry) ===
+        unsentKey({ ...entry, unsent: [...this.unsent(owner)] });
+    this.current.set(keyOf(owner), entry);
+    if (same) return;
+    this.desired.set(keyOf(owner), entry);
     this.edited.add(keyOf(owner));
     this.publish();
     this.schedule();
@@ -251,7 +286,11 @@ export class DraftMirror {
     const key = keyOf(owner);
     if (!this.conflicts.delete(key)) return;
     if (choice === "saved") {
-      this.current.set(key, { ...owner, text: textIn(this.entries, owner) });
+      this.current.set(key, {
+        ...this.current.get(key),
+        ...owner,
+        text: textIn(this.entries, owner),
+      });
       this.desired.delete(key);
     }
     this.publish();
@@ -313,7 +352,7 @@ export class DraftMirror {
     const entries = [
       ...this.entries.filter((entry) => !staged.has(keyOf(entry))),
       ...staged.values(),
-    ].filter((entry) => entry.text !== "");
+    ].filter((entry) => entry.text !== "" || (entry.unsent?.length ?? 0) > 0);
     try {
       const ack = await this.storage.write({
         key: "chat-drafts",
@@ -342,7 +381,11 @@ export class DraftMirror {
     this.entries = entries;
     this.revision = revision;
     for (const [key, entry] of staged) {
-      if (this.desired.get(key)?.text === entry.text) {
+      const wanted = this.desired.get(key);
+      if (
+        wanted?.text === entry.text &&
+        unsentKey(wanted) === unsentKey(entry)
+      ) {
         this.desired.delete(key);
         this.discardSettled(key);
       }

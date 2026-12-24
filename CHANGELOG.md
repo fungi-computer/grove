@@ -1,5 +1,45 @@
 # @fungi.computer/grove
 
+## 0.43.13
+
+### Patch Changes
+
+- Changes since 0.43.12:
+
+  - fix(grove): show a website's address in a tooltip when the list hides it
+  - fix(grove): show a website's whole address in the conversation list
+  - fix(grove): end a save of the instructions that gets no answer
+  - fix(parakeet): never offer to resend a visitor's question as your own reply
+  - fix(grove): hide Delete on chats this person may not delete
+  - fix(grove): open a website visitor's chat where the owner can take it over
+  - fix(parakeet): say executing in the web readout too
+  - fix(grove): say why Team notices failed and keep the way back
+  - fix(agents): keep deleting a chat to the person who started it and admins
+  - fix(grove): give deleting a conversation an undo window
+  - fix(grove): keep the first message when its conversation fails to open
+  - fix(grove): keep sent messages through a reload and typed text through a
+    hand-over
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.4.9
+  - @fungi.computer/agar@0.49.6
+  - @fungi.computer/approvals@0.6.14
+  - @fungi.computer/knapsack@0.6.6
+  - @fungi.computer/parakeet@0.27.0
+  - @fungi.computer/session-wire@0.0.85
+  - @fungi.computer/shiitake-extensions@0.17.92
+  - @fungi.computer/shiitake@0.29.0
+  - @fungi.computer/sprite-zdog@0.3.7
+  - @fungi.computer/caps@0.27.8
+
 ## 0.43.12
 
 ### Patch Changes

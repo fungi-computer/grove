@@ -1,3 +1,4 @@
+import { Alert } from "@fungi.computer/caps/components/alert";
 import { ScrollArea } from "@fungi.computer/caps/components/scroll-area";
 import type { AppRoot } from "@fungi.computer/agar";
 import {
@@ -33,18 +34,37 @@ export function TeamNotices({ app }: { app: AppRoot | null }) {
     },
   });
   const unread = notices.data?.unread ?? 0;
-  if (!notices.isError && !notices.data?.items.length && !notices.data?.unread)
-    return null;
+  const empty = !notices.data?.items.length && unread === 0;
+  // An empty older page still needs its way back to the newest one.
+  if (!notices.isError && empty && after === null) return null;
   return (
     <section aria-label="Team notices" className="min-h-0 shrink-0">
       <ScrollArea className="max-h-52 border-b border-base-300">
         {notices.isError ? (
-          <p role="alert" className="text-sm">
-            Team notices unavailable.
+          <Alert
+            tone="error"
+            title="Team notices are unavailable."
+            description={notices.error.message}
+            action={
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={notices.isFetching}
+                onClick={() => {
+                  void notices.refetch();
+                }}
+              >
+                Retry
+              </Button>
+            }
+          />
+        ) : empty ? (
+          <p className="m-0 px-3 py-2 text-sm">
+            {notices.isPending ? "Loading older notices…" : "No older notices."}
           </p>
         ) : (
           <DataList density="compact" className="px-3 py-2">
-            {notices.data.items.map((notice) => (
+            {notices.data?.items.map((notice) => (
               <DataRow key={notice.dispositionId}>
                 <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-[var(--spacing-xs)]">
                   <Status

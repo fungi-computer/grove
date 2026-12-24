@@ -1,4 +1,9 @@
-import { describeAppError, failureMessage } from "@fungi.computer/agar/errors";
+import { describeAppError } from "@fungi.computer/agar/errors";
+import {
+  failureNotice,
+  messageNotice,
+  type NoticeInput,
+} from "@fungi.computer/agar/notices";
 import type { AppAgentInstructions } from "@fungi.computer/agar";
 import { Alert } from "@fungi.computer/caps/components/alert";
 import { Button } from "@fungi.computer/caps/components/button";
@@ -116,7 +121,7 @@ export function AgentInstructionsControl({
   /** Read the file again; rejects when the host cannot be reached. */
   reload: () => Promise<AppAgentInstructions>;
   /** A transient message in the host's toast. */
-  notify: (message: string, tone: "error" | "warning") => void;
+  notify: (notice: NoticeInput) => void;
 }) {
   const { opened, draft, over, stale } = editing;
   const [saving, setSaving] = useState(false);
@@ -152,7 +157,7 @@ export function AgentInstructionsControl({
     } catch (cause) {
       // The dialog stays as it is, with the owner's edits.
       console.error("Instructions reload failed", cause);
-      notify(failureMessage("Couldn't reload this file", cause), "error");
+      notify(failureNotice("Couldn't reload this file", cause));
     }
     setReloading((current) => (current === editing.round ? null : current));
   };
@@ -296,18 +301,22 @@ export function AgentInstructionsControl({
                     else if (result === "conflict") {
                       change({ stale: true });
                       notify(
-                        `${name} changed this file. Reload to see it.`,
-                        "warning",
+                        messageNotice(
+                          `${name} changed this file. Reload to see it.`,
+                          "warning",
+                        ),
                       );
                     } else
                       notify(
                         result === "too_large"
-                          ? "That file is too large to save."
-                          : failureMessage(
+                          ? messageNotice(
+                              "That file is too large to save.",
+                              "error",
+                            )
+                          : failureNotice(
                               "The instructions could not be saved",
                               result.failed,
                             ),
-                        "error",
                       );
                   });
                 }}

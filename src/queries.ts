@@ -260,6 +260,10 @@ export function useAgentInstructions(
     refetchInterval: (query) =>
       query.state.data?.homeRepair?.state === "pending" ? 1000 : false,
     refetchOnWindowFocus: (query) => query.state.status === "error",
+    // Offline, a paused read or save would wait without a word; let it fail
+    // and say why. The read is made again when the connection is back.
+    networkMode: "always",
+    refetchOnReconnect: true,
   });
   const { refetch } = read;
   useEffect(() => {
@@ -279,6 +283,7 @@ export function useAgentInstructions(
     setHeld({ agentId, error: failure });
   else if (failure === null && held !== undefined) setHeld(undefined);
   const save = useMutation({
+    networkMode: "always",
     mutationFn: (input: {
       agentId: string;
       expectedContent: string | null;

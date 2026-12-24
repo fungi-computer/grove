@@ -9,6 +9,10 @@ import {
 } from "./conversation-failure.js";
 import { useAppHeaderRef } from "@fungi.computer/caps/components/app-header";
 import { failureMessage } from "@fungi.computer/agar/errors";
+import {
+  AppFailureCodec,
+  homeInstructionsFailure,
+} from "@fungi.computer/agar/failure";
 import { AppError } from "@fungi.computer/agar";
 import type { LaterMemberInboxSession } from "@fungi.computer/agar/inbox";
 import { Alert } from "@fungi.computer/caps/components/alert";
@@ -137,6 +141,7 @@ import { ModelSetup } from "./model-setup.js";
 import { InboxList } from "./inbox-list.js";
 import { useAwaitingApprovalSessions } from "./approval-awaiting.js";
 import { showConversationToast } from "./conversation-toast.js";
+import type { WebsiteInboxRow } from "./website-conversations.js";
 import { useWebsiteInbox } from "./website-inbox.js";
 import {
   createConversationView,
@@ -159,7 +164,11 @@ import {
   Conversation,
   type InboxServices,
 } from "./conversation.js";
-import { failureNotice, messageNotice } from "@fungi.computer/agar/notices";
+import {
+  failureNotice,
+  messageNotice,
+  type NoticeInput,
+} from "@fungi.computer/agar/notices";
 const WebsiteConversation = lazyGroveModule(async () => {
   const module = await import("./website-conversation.js");
   return module.WebsiteConversation;
@@ -802,6 +811,21 @@ function ConnectedInbox({
     connection?.commands,
   );
 
+  const openWebsite = (row: WebsiteInboxRow) => {
+    conversationView?.leave(false);
+    setNavOpen(false);
+    websites.select(row);
+  };
+  // A visitor's conversation can also be reached by the host's inbox or a kept
+  // route. It is answered in the website view, so it never stays in the plain one.
+  const openVisitorRow = websites.rows.find(
+    (row) =>
+      row.agentId === openConversation?.agentId &&
+      row.conversation.sessionId === openConversation.sessionId,
+  );
+  useEffect(() => {
+    if (openVisitorRow !== undefined) openWebsite(openVisitorRow);
+  });
   const websiteSessionIds = new Set(
     websites.rows.map((row) => `${row.agentId}:${row.conversation.sessionId}`),
   );
@@ -1097,7 +1121,15 @@ function ConnectedInbox({
       edit: { expectedContent: string | null; content: string },
     ): Promise<InstructionsSave> => {
       try {
-        await instructions.save.mutateAsync({ agentId, ...edit });
+        await withDeadline(
+          instructions.save.mutateAsync({ agentId, ...edit }),
+          deadlines.instructionsMs,
+          "Saving the instructions",
+          () =>
+            AppFailureCodec.toAppError(
+              homeInstructionsFailure("save", "timed_out"),
+            ),
+        );
         return "saved";
       } catch (cause) {
         // The dialog stays open on the draft and says what happened.
@@ -1108,7 +1140,7 @@ function ConnectedInbox({
         return { failed: cause };
       }
     },
-    [instructions.save.mutateAsync],
+    [instructions.save.mutateAsync, deadlines.instructionsMs],
   );
   const reloadInstructions = useCallback(async () => {
     const latest = await instructions.read.refetch({ throwOnError: true });
@@ -1155,9 +1187,9 @@ function ConnectedInbox({
     ],
   );
   const notifyInstructions = useCallback(
-    (message: string, tone: "error" | "warning") => {
+    (notice: NoticeInput) => {
       void connection?.ui
-        .notify(messageNotice(message, tone, { reach: "desktop" }))
+        .notify({ ...notice, reach: "desktop" })
         .catch((cause: unknown) => {
           console.error("Instructions toast failed", cause);
         });
@@ -1388,6 +1420,7 @@ function ConnectedInbox({
       !connection ||
       recent === null ||
       websitesOnly ||
+      websites.loading ||
       websites.selected !== undefined ||
       openConversation ||
       pendingSelection !== null ||
@@ -1415,6 +1448,7 @@ function ConnectedInbox({
     selectSession,
     services.autoOpen,
     startingAgentId,
+    websites.loading,
     websites.selected,
     websitesOnly,
   ]);
@@ -2109,11 +2143,7 @@ function ConnectedInbox({
                     )}
                     selectedWebsite={websites.selected}
                     awaitingApproval={awaitingApproval}
-                    onSelectWebsite={(row) => {
-                      conversationView?.leave(false);
-                      setNavOpen(false);
-                      websites.select(row);
-                    }}
+                    onSelectWebsite={openWebsite}
                   />
                 )}
               </ScrollArea>

@@ -153,6 +153,9 @@ export function WebsiteConversation({
             onToast={onToast}
             markdownPolicy="visitor"
             composerActionVariant="outline"
+            // A prompt here is the person's reply: Retry would send the
+            // visitor their own question back.
+            retryRuns={false}
           />
         </div>
       ) : null}

@@ -28,6 +28,17 @@
   flex: 0 1 auto;
 }
 
+/* Which website a visitor wrote on is shown whole where it fits: their first
+   words give way before it does, but always keep 80px. */
+.inbox-website-row.caps-action-row .caps-action-row-label {
+  flex: 1 1 0;
+  min-width: 80px;
+}
+.inbox-website-row.caps-action-row .caps-action-row-description {
+  flex: 0 1 auto;
+  max-width: none;
+}
+
 /* Let the date go before the conversation title. The row owns its container
    width, so this also works in a narrow rail inside a wide App window. */
 .inbox-item {

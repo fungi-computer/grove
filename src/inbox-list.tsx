@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type RefObject,
 } from "react";
@@ -10,12 +11,24 @@ import { measureElement, useVirtualizer } from "@tanstack/react-virtual";
 import type { AppAgent } from "@fungi.computer/agar/agents";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
-import { Trash2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@fungi.computer/caps/components/dropdown-menu";
+import { UndoAction } from "@fungi.computer/caps/components/undo-action";
+import { Ellipsis, Trash2 } from "lucide-react";
 import { ActionRow } from "@fungi.computer/caps/components/action-row";
 import { DataListHeading } from "@fungi.computer/caps/components/data-list";
 import { ReloadChat } from "./conversation-failure.js";
 import { RowsSkeleton } from "./pane-loading.js";
 import { Status } from "@fungi.computer/caps/components/status";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@fungi.computer/caps/components/tooltip";
 import { Sigil } from "@fungi.computer/sigils";
 import type { WebsiteInboxRow } from "./website-conversations.js";
 import {
@@ -32,6 +45,86 @@ import {
   type InboxPlacement,
 } from "./inbox-model.js";
 import type { PendingSelection } from "@fungi.computer/parakeet/conversation-opening";
+
+/**
+ * One visitor's conversation: who wrote, then on which website. The address
+ * is shown whole where it fits; cut off, or hidden in a narrow list, it is in
+ * the row's tooltip.
+ */
+function WebsiteRow({
+  website,
+  selected,
+  onSelect,
+}: {
+  website: WebsiteInboxRow;
+  selected: boolean;
+  onSelect: (row: WebsiteInboxRow) => void;
+}) {
+  const site = useRef<HTMLSpanElement>(null);
+  const [named, setNamed] = useState(false);
+  const { conversation, siteLabel } = website;
+  return (
+    <Tooltip
+      className="w-full"
+      // Beside the list: above, it would cover the next visitor's row.
+      side="right"
+      open={named}
+      onOpenChange={(next) => {
+        const shown = site.current;
+        setNamed(
+          next &&
+            // A narrow list hides the address, so it measures as nothing.
+            (shown === null ||
+              shown.clientWidth === 0 ||
+              shown.scrollWidth > shown.clientWidth),
+        );
+      }}
+    >
+      <TooltipTrigger asChild>
+        <span className="flex w-full min-w-0">
+          <ActionRow
+            appearance="plain"
+            density="compact"
+            className={`inbox-row inbox-website-row${selected ? " is-selected bg-base-300" : ""}`}
+            data-testid="inbox-website-row"
+            data-session-id={conversation.sessionId}
+            label={conversation.label || "Website visitor"}
+            description={
+              <span className="flex min-w-0 items-baseline gap-1">
+                <span className="flex shrink-0 self-center">
+                  <Sigil name="internet" size={14} />
+                </span>
+                <span ref={site} className="min-w-0 truncate">
+                  {siteLabel}
+                </span>
+              </span>
+            }
+            trailing={
+              conversation.held ? (
+                <span className="text-xs">
+                  {conversation.heldByYou
+                    ? "You're replying"
+                    : "With a teammate"}
+                </span>
+              ) : conversation.needsYou ? (
+                <Status
+                  size="compact"
+                  tone="accent"
+                  title={conversation.needsYou.reason}
+                />
+              ) : null
+            }
+            onClick={() => {
+              onSelect(website);
+            }}
+            variant="ghost"
+          />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="break-all">{siteLabel}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 type Row =
   | { kind: "heading"; key: string; title: string }
@@ -336,38 +429,14 @@ export function InboxList({
                   <ReloadChat />
                 </div>
               ) : row.kind === "website" ? (
-                <ActionRow
-                  appearance="plain"
-                  density="compact"
-                  className={`inbox-row inbox-website-row${selectedWebsite?.bindingId === row.website.bindingId && selectedWebsite.conversation.sessionId === row.website.conversation.sessionId ? " is-selected bg-base-300" : ""}`}
-                  data-testid="inbox-website-row"
-                  data-session-id={row.website.conversation.sessionId}
-                  label={row.website.conversation.label || "Website visitor"}
-                  description={
-                    <span className="inline-flex items-center gap-1">
-                      <Sigil name="internet" size={14} />
-                      {row.website.siteLabel}
-                    </span>
+                <WebsiteRow
+                  website={row.website}
+                  selected={
+                    selectedWebsite?.bindingId === row.website.bindingId &&
+                    selectedWebsite.conversation.sessionId ===
+                      row.website.conversation.sessionId
                   }
-                  trailing={
-                    row.website.conversation.held ? (
-                      <span className="text-xs">
-                        {row.website.conversation.heldByYou
-                          ? "You're replying"
-                          : "With a teammate"}
-                      </span>
-                    ) : row.website.conversation.needsYou ? (
-                      <Status
-                        size="compact"
-                        tone="accent"
-                        title={row.website.conversation.needsYou.reason}
-                      />
-                    ) : null
-                  }
-                  onClick={() => {
-                    onSelectWebsite(row.website);
-                  }}
-                  variant="ghost"
+                  onSelect={onSelectWebsite}
                 />
               ) : row.kind === "unavailable" ? (
                 agent ? (
@@ -395,7 +464,11 @@ export function InboxList({
                     selectedSessionId === row.session.sessionId
                   }
                   onDelete={
-                    onDelete && agent.sessionOperations.includes("agent.manage")
+                    onDelete &&
+                    agent.sessionOperations.includes("agent.manage") &&
+                    agent.undeletableSessionIds?.includes(
+                      row.session.sessionId,
+                    ) !== true
                       ? () => {
                           onDelete(row.session.agentId, row.session.sessionId);
                         }
@@ -517,18 +590,70 @@ function SessionRow({
         variant="ghost"
       />
       {onDelete ? (
-        <IconButton
-          aria-label={`Delete conversation ${session.title || "New conversation"}`}
-          title="Delete conversation"
-          icon={<Trash2 />}
-          iconSize="sm"
-          size="sm"
-          className="shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 @max-[899px]/grove:opacity-100"
+        <DeleteConversation
+          title={session.title || "New conversation"}
           disabled={inPlay || deleting}
-          onClick={onDelete}
+          onDelete={onDelete}
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Deleting waits for its Undo window. On a phone a thumb scrolling the list
+ * would hit a bin at the row's edge, so there it sits in the row's menu.
+ */
+function DeleteConversation({
+  title,
+  disabled,
+  onDelete,
+}: {
+  title: string;
+  disabled: boolean;
+  onDelete: () => void;
+}) {
+  const bin = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <UndoAction
+        ref={bin}
+        aria-label={`Delete conversation ${title}`}
+        title="Delete conversation"
+        variant="ghost"
+        size="sm"
+        className="peer shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[armed]:opacity-100 @max-[899px]/grove:hidden @max-[899px]/grove:data-[armed]:inline-flex"
+        armedAnnouncement={`${title} will be deleted in 5 seconds`}
+        undoneAnnouncement={`${title} kept`}
+        disabled={disabled}
+        onCommit={onDelete}
+      >
+        <Trash2 aria-hidden="true" className="size-3.5" />
+      </UndoAction>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          className="hidden shrink-0 @max-[899px]/grove:inline-flex peer-data-[armed]:hidden"
+          disabled={disabled}
+          render={
+            <IconButton
+              aria-label={`Actions for ${title}`}
+              icon={<Ellipsis />}
+              iconSize="sm"
+              size="sm"
+            />
+          }
+        />
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            onSelect={() => {
+              bin.current?.click();
+            }}
+          >
+            Delete conversation
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }
 

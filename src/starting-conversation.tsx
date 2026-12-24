@@ -125,8 +125,11 @@ export function useStartHandoff({
       // Another choice took over, or the new Session failed to open.
       const text = read();
       if (wasOpening.current && error !== null && text.trim() !== "") {
-        onFailed(text, open);
-        clear();
+        // With no conversation to give the text to, it stays in this box.
+        if (open !== null) {
+          onFailed(text, open);
+          clear();
+        }
       }
       setHandoff(null);
     }

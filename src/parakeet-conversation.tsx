@@ -32,6 +32,11 @@ import type {
   ParakeetCommandRuntime,
   ParakeetToast,
   ParakeetDraftIdentity,
+  UnsentPrompt,
+} from "@fungi.computer/parakeet/headless";
+import {
+  useRestoreUnsentPrompts,
+  useUnsentPrompts,
 } from "@fungi.computer/parakeet/headless";
 import { FileResultAction } from "./file-result-action.js";
 import {
@@ -122,6 +127,19 @@ function SendPromptOnce({
   return null;
 }
 
+/**
+ * Text handed to the composer goes under what the person typed. Text an earlier
+ * hand-over put there, still unchanged, is replaced.
+ */
+function withPrefill(
+  draft: string,
+  prefill: string,
+  handedOver: string | null,
+): string {
+  if (draft === "" || draft === prefill || draft === handedOver) return prefill;
+  return prefill === "" ? draft : `${draft}\n\n${prefill}`;
+}
+
 function ComposeDraft({
   prefill,
   onPrefilled,
@@ -142,34 +160,49 @@ function ComposeDraft({
 }) {
   const composer = useComposer();
   const mirror = useDraftMirror();
+  const unsent = useUnsentPrompts();
+  const restoreUnsent = useRestoreUnsentPrompts();
+  // Saved messages stay saved until each is back in the queue or the box.
+  const [restoring, setRestoring] = useState<readonly UnsentPrompt[]>([]);
   const [seed, setSeed] = useState<{ mirror: typeof mirror } | null>(null);
   const seeded = seed !== null && seed.mirror === mirror;
-  const handled = useRef<string | null>(null);
+  // The last text handed over, by its request.
+  const handled = useRef<typeof prefill>(null);
   const { agentId, sessionId } = identity;
   useEffect(
     () => mirror?.attach({ agentId, sessionId }),
     [agentId, mirror, sessionId],
   );
   useLayoutEffect(() => {
+    const incoming =
+      prefill?.requestId === handled.current?.requestId ? null : prefill;
+    const fill = (draft: string) =>
+      incoming === null
+        ? draft
+        : withPrefill(draft, incoming.text, handled.current?.text ?? null);
     if (mirror === null || (mirror !== undefined && !mirror.ready)) return;
     if (!seeded) {
-      const text =
-        prefill?.text ??
-        mirror?.text(identity, composer.draft) ??
-        composer.draft;
+      const saved = mirror?.unsent(identity) ?? [];
+      const draft = mirror?.text(identity, composer.draft) ?? composer.draft;
+      const text = fill(draft);
       composer.setDraft(text);
-      mirror?.stage(identity, text);
+      mirror?.stage(identity, text, saved);
+      setRestoring(saved);
+      if (saved.length > 0)
+        void restoreUnsent(saved).then(() => {
+          setRestoring([]);
+        });
       setSeed({ mirror });
-      if (prefill && handled.current !== prefill.requestId) {
-        handled.current = prefill.requestId;
+      if (incoming !== null) {
+        handled.current = incoming;
         onPrefilled();
       }
       onReady?.();
       return;
     }
-    if (!prefill || handled.current === prefill.requestId) return;
-    handled.current = prefill.requestId;
-    composer.setDraft(prefill.text);
+    if (incoming === null) return;
+    composer.setDraft(fill(composer.draft));
+    handled.current = incoming;
     onPrefilled();
   }, [
     composer.draft,
@@ -180,11 +213,17 @@ function ComposeDraft({
     onPrefilled,
     onReady,
     prefill,
+    restoreUnsent,
     seeded,
   ]);
   useEffect(() => {
-    if (seeded) mirror?.stage(identity, composer.draft);
-  }, [composer.draft, identity, mirror, seeded]);
+    if (!seeded) return;
+    const queued = new Set(unsent.map(({ requestId }) => requestId));
+    mirror?.stage(identity, composer.draft, [
+      ...restoring.filter(({ requestId }) => !queued.has(requestId)),
+      ...unsent,
+    ]);
+  }, [composer.draft, identity, mirror, restoring, seeded, unsent]);
   if (!seeded) return loading ?? null;
   // Saving and restoring are silent. Only trouble the person must know about
   // (a failed save, or another device's edit) shows, as one toast.

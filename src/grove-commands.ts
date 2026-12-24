@@ -23,7 +23,8 @@ export type GroveCommandActions = Readonly<{
   newConversation: () => void;
   /** Ask the host to show Grove's App permissions. */
   openPermissions: () => void;
-  /** Replace an open writable conversation's draft, without sending it. */
+  /** Fill an open writable conversation's draft, without sending it. Text the
+   * person typed stays above it. */
   setDraft: (text: string) => boolean;
   /**
    * Stop the open conversation's Agent and every Agent it spawned; absent
@@ -97,7 +98,7 @@ export function groveCommands(
       title: "Set draft",
       category: "Conversation",
       description:
-        "Replace the open writable Grove conversation's draft without sending it",
+        "Fill the open writable Grove conversation's draft without sending it; text the person typed stays above it",
       projections: { agent: {} },
       action: {
         inputSchema: draftInputSchema,

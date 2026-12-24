@@ -12,29 +12,38 @@ export type StartDeadlines = Readonly<{
   sessionMs: number;
   /** The Team's setup prompt claim, after which the prompt is not sent. */
   setupClaimMs: number;
+  /** Saving an Agent's Instructions; longer than the host's own limit, which names the cause. */
+  instructionsMs: number;
 }>;
 
 export const defaultStartDeadlines: StartDeadlines = {
   claimMs: 10_000,
   sessionMs: 30_000,
   setupClaimMs: 15_000,
+  instructionsMs: 45_000,
 };
 
-/** Rejects with a plain cause when `work` has not settled within `ms`. */
+function unanswered(what: string, ms: number) {
+  const seconds = Math.max(1, Math.round(ms / 1000));
+  return new Error(
+    `${what} did not answer within ${String(seconds)} ${seconds === 1 ? "second" : "seconds"}`,
+  );
+}
+
+/**
+ * Rejects when `work` has not settled within `ms`: with a plain cause naming
+ * `what`, or with the error `late` makes.
+ */
 export function withDeadline<T>(
   work: Promise<T>,
   ms: number,
   what: string,
+  late: () => Error = () => unanswered(what, ms),
 ): Promise<T> {
-  const seconds = Math.max(1, Math.round(ms / 1000));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
-      reject(
-        new Error(
-          `${what} did not answer within ${String(seconds)} ${seconds === 1 ? "second" : "seconds"}`,
-        ),
-      );
+      reject(late());
     }, ms);
   });
   return Promise.race([work, limit]).finally(() => {
