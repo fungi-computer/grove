@@ -1,5 +1,28 @@
 # @fungi.computer/grove
 
+## 0.43.12
+
+### Patch Changes
+
+- Changes since 0.43.11:
+
+  - fix(grove): keep the full access badge a dot in the phone drawer
+  - fix(grove): close the phone drawer with a named button
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.27.8
+  - @fungi.computer/maosaico@0.3.5
+  - @fungi.computer/parakeet@0.26.2
+  - @fungi.computer/agar-browser@0.4.8
+  - @fungi.computer/shiitake@0.28.2
+  - @fungi.computer/agar@0.49.5
+  - @fungi.computer/approvals@0.6.13
+  - @fungi.computer/shiitake-extensions@0.17.91
+  - @fungi.computer/knapsack@0.6.5
+  - @fungi.computer/session-wire@0.0.84
+
 ## 0.43.11
 
 ### Patch Changes

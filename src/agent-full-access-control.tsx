@@ -61,14 +61,14 @@ export function AgentFullAccessControl({
               tabIndex={0}
               aria-label="Full access"
               data-agent-full-access={agentId}
-              className="flex-none gap-1"
+              className="flex-none gap-1 @max-[900px]/grove:px-1.5"
             >
               <span
                 aria-hidden="true"
                 className="size-1.5 rounded-full bg-current"
               />
-              {/* On a phone only the dot shows, so the Agent's name keeps its room. */}
-              <span className="hidden @min-[480px]/grove:inline">
+              {/* In the phone drawer only the dot shows, so the Agent's name keeps its room. */}
+              <span className="hidden @min-[900px]/grove:inline">
                 Full access
               </span>
             </Badge>

@@ -25,5 +25,12 @@
     "types": ["node", "vitest/globals"],
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "workbench", ".ladle/**/*.tsx", "test", "vite.config.ts"]
+  "include": [
+    "src",
+    "workbench",
+    ".ladle/**/*.tsx",
+    "test",
+    "vite.config.ts",
+    "vitest.config.ts"
+  ]
 }

@@ -119,6 +119,7 @@ import {
   Plus,
   ShieldCheck,
   SquarePen,
+  X,
 } from "lucide-react";
 import { ScrollArea } from "@fungi.computer/caps/components/scroll-area";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
@@ -1987,6 +1988,17 @@ function ConnectedInbox({
                     }}
                   />
                 ) : null}
+                {desktop ? null : (
+                  <IconButton
+                    aria-label="Close agents and conversations"
+                    icon={<X />}
+                    iconSize="sm"
+                    size="sm"
+                    onClick={() => {
+                      setNavOpen(false);
+                    }}
+                  />
+                )}
               </header>
               {facetAgent && toolPolicy.canRead ? (
                 <AllowAppToolsControl
