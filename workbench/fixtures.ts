@@ -1,3 +1,4 @@
+import { createPreviewCommands } from "@fungi.computer/agar-browser";
 import { type Json } from "@fungi.computer/session-wire/extensions";
 import { approvals } from "@fungi.computer/agar/approvals";
 import {
@@ -1782,12 +1783,7 @@ export function createGroveFixture(
   const connection: AppRoot = {
     notices: createNoticeCenter(),
     capabilities,
-    commands: {
-      register: () =>
-        Promise.resolve(() => {
-          /* No host command registrations. */
-        }),
-    },
+    commands: createPreviewCommands(),
     context: appContext,
     identity: { appId: "grove", releaseId: "preview", surfaceId: "main" },
     lifecycle: store("connected"),
@@ -1823,6 +1819,7 @@ export function createGroveFixture(
     },
     window: {
       navigation: inertHostNavigation,
+      onRecoverUnsavedText: () => () => undefined,
       onBeforeClose: () => () => {
         /* No external window resources. */
       },

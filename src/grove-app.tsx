@@ -29,6 +29,8 @@ export type GroveAppProps = Readonly<{
   services?: InboxServices;
 }>;
 
+type EditableView = { -readonly [Key in keyof AppView]: AppView[Key] };
+
 /** The Grove window: its host draws the only view-switching row. */
 export function GroveApp(props: GroveAppProps): React.JSX.Element {
   const [selected, setSelected] = useState<GroveView>("inbox");
@@ -40,12 +42,13 @@ export function GroveApp(props: GroveAppProps): React.JSX.Element {
   const value = state.allowed ? selected : "inbox";
   const items: AppView[] = [];
   if (state.allowed) {
-    let approvals: AppView = { id: "approvals", label: "Approvals" };
-    if (state.items.length > 0)
-      approvals = { ...approvals, count: state.items.length };
-    if (state.query.hasNextPage)
-      approvals = { ...approvals, hint: "More requests are available" };
-    items.push({ id: "inbox", label: "Inbox" }, approvals);
+    const approval: EditableView = {
+      id: "approvals",
+      label: "Approvals",
+    };
+    if (state.items.length > 0) approval.count = state.items.length;
+    if (state.query.hasNextPage) approval.hint = "More requests are available";
+    items.push({ id: "inbox", label: "Inbox" }, approval);
   }
   return (
     <GroveViews.Provider

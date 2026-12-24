@@ -51,6 +51,7 @@ import {
 } from "@fungi.computer/agar/agents";
 import { EditAgentControl } from "./edit-agent-control.js";
 import { AllowAppToolsControl } from "./allow-app-tools-control.js";
+import type { FullAccessState } from "@fungi.computer/approvals";
 import { AgentFullAccessControl } from "./agent-full-access-control.js";
 import {
   AgentExtensionsControl,
@@ -365,6 +366,25 @@ function ConnectedInbox({
   // What is typed into a conversation whose Session is still being created.
   const startDraft = useStartingDraft();
   const { read: readStartDraft, clear: clearStartDraft } = startDraft;
+  const pendingCompose = useRef(composeDraft);
+  pendingCompose.current = composeDraft;
+  useEffect(
+    () =>
+      connection?.window.onRecoverUnsavedText(() => {
+        const text = readStartDraft();
+        const pending = pendingCompose.current;
+        return [
+          ...(text === "" ? [] : [{ title: "Unsent message", text }]),
+          ...(pending === null ||
+          pending.send === true ||
+          pending.text === "" ||
+          pending.text === text
+            ? []
+            : [{ title: "Unsent message", text: pending.text }]),
+        ];
+      }),
+    [connection, readStartDraft],
+  );
   const returnStartDraft = useCallback(
     (
       text: string,
@@ -777,40 +797,6 @@ function ConnectedInbox({
     startConversation,
   ]);
 
-  const groveRuntime = useGroveCommands(
-    {
-      setDraft: (text) => {
-        if (
-          locked ||
-          !openConversation ||
-          !connection?.capabilities.has(agentSessionWrite) ||
-          !agents.some(
-            (agent) =>
-              agent.agentId === openConversation.agentId &&
-              agent.sessionOperations.includes("agent.send"),
-          )
-        )
-          return false;
-        setComposeDraft({ requestId: correlationKey(), text });
-        return true;
-      },
-      newConversation: () => {
-        if (openConversation) void startConversation(openConversation.agentId);
-      },
-      stopAll:
-        openConversation && connection?.capabilities.has(agentStop)
-          ? () => {
-              void stopAgentTree(connection, openConversation.agentId);
-            }
-          : undefined,
-      openPermissions: () => {
-        // An empty request opens this App's permissions in the host.
-        requestAccess(connection?.ui, {});
-      },
-    },
-    connection?.commands,
-  );
-
   const openWebsite = (row: WebsiteInboxRow) => {
     conversationView?.leave(false);
     setNavOpen(false);
@@ -1091,9 +1077,11 @@ function ConnectedInbox({
     connection,
     facetAgent?.agentId ?? null,
   );
-  const changeFullAccess = useCallback(
-    async (enabled: boolean) => {
-      if (!facetAgent) return;
+  const settleAccessChange = useCallback(
+    async (
+      change: () => Promise<Readonly<{ kind: string }>>,
+      refused: string,
+    ) => {
       const say = (message: string) => {
         void connection?.ui
           .notify(messageNotice(message, "error", { reach: "desktop" }))
@@ -1102,18 +1090,41 @@ function ConnectedInbox({
           });
       };
       try {
-        const result = await fullAccess.change.mutateAsync({
-          agentId: facetAgent.agentId,
-          enabled,
-        });
-        if (result.kind === "refused")
-          say("Couldn't change Full access: only the owner can.");
+        if ((await change()).kind === "refused") say(refused);
       } catch (cause) {
         console.error("Agent Full access change failed", cause);
         say(failureMessage("Couldn't change Full access", cause));
       }
     },
-    [connection, facetAgent, fullAccess.change.mutateAsync],
+    [connection],
+  );
+  const changeFullAccess = useCallback(
+    async (enabled: boolean) => {
+      if (facetAgent)
+        await settleAccessChange(
+          () =>
+            fullAccess.change.mutateAsync({
+              agentId: facetAgent.agentId,
+              enabled,
+            }),
+          "Couldn't change Full access: only the owner can.",
+        );
+    },
+    [facetAgent, fullAccess.change.mutateAsync, settleAccessChange],
+  );
+  const askFirst = useCallback(
+    async (rule: FullAccessState["exceptions"][number]) => {
+      if (facetAgent)
+        await settleAccessChange(
+          () =>
+            fullAccess.askFirst.mutateAsync({
+              agentId: facetAgent.agentId,
+              rule,
+            }),
+          "Couldn't change this rule: you may no longer manage this App for this Agent.",
+        );
+    },
+    [facetAgent, fullAccess.askFirst.mutateAsync, settleAccessChange],
   );
   const saveInstructions = useCallback(
     async (
@@ -1761,27 +1772,52 @@ function ConnectedInbox({
       conversationAgents,
     ],
   );
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.repeat ||
-        !event.ctrlKey ||
-        event.altKey ||
-        event.metaKey ||
-        event.key.toLowerCase() !== "n" ||
-        !connection
-      )
-        return;
-      if (event.shiftKey && !canCreateAgent) return;
-      event.preventDefault();
-      openCreation(event.shiftKey ? "agent" : "session");
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [connection, canCreateAgent, openCreation]);
+  const canOpenCreation =
+    connection !== null && !creatingAgent && startingAgentId === null;
+  const groveRuntime = useGroveCommands(
+    {
+      createSession: canOpenCreation
+        ? () => {
+            openCreation("session");
+          }
+        : undefined,
+      createAgent:
+        canOpenCreation && canCreateAgent
+          ? () => {
+              openCreation("agent");
+            }
+          : undefined,
+      setDraft: (text) => {
+        if (
+          locked ||
+          !openConversation ||
+          !connection?.capabilities.has(agentSessionWrite) ||
+          !agents.some(
+            (agent) =>
+              agent.agentId === openConversation.agentId &&
+              agent.sessionOperations.includes("agent.send"),
+          )
+        )
+          return false;
+        setComposeDraft({ requestId: correlationKey(), text });
+        return true;
+      },
+      newConversation: () => {
+        if (openConversation) void startConversation(openConversation.agentId);
+      },
+      stopAll:
+        openConversation && connection?.capabilities.has(agentStop)
+          ? () => {
+              void stopAgentTree(connection, openConversation.agentId);
+            }
+          : undefined,
+      openPermissions: () => {
+        // An empty request opens this App's permissions in the host.
+        requestAccess(connection?.ui, {});
+      },
+    },
+    connection?.commands,
+  );
 
   // The failed conversation read says why, once: in the list where the list is
   // on screen, else in the pane (a phone's list is a closed sheet, and the
@@ -1826,7 +1862,9 @@ function ConnectedInbox({
       className="inbox-app grove-shell @container/grove relative flex h-full min-h-0 bg-base-200 font-sans text-base-content"
       data-inbox-app
       data-conversation={
-        !!openConversation || websites.selected !== undefined || issuesShown
+        (!websitesOnly && !!openConversation) ||
+        websites.selected !== undefined ||
+        issuesShown
       }
     >
       {connection ? (
@@ -1912,6 +1950,7 @@ function ConnectedInbox({
               setIssuesOpen(false);
             }}
             onIssues={() => {
+              setWebsitesOnly(false);
               setIssuesOpen(true);
             }}
             onAgent={(agentId) => {
@@ -2007,6 +2046,7 @@ function ConnectedInbox({
                     state={fullAccess.read.data ?? undefined}
                     loading={fullAccess.read.isPending}
                     change={changeFullAccess}
+                    askFirst={askFirst}
                   />
                 ) : null}
                 {connection && (canStart || canCreateAgent) ? (
@@ -2116,13 +2156,18 @@ function ConnectedInbox({
                   <RowsSkeleton />
                 ) : (
                   <InboxList
+                    scope={websitesOnly ? "websites" : "conversations"}
                     viewport={listViewport}
                     view={view}
                     agents={agentById}
                     agentFilterId={agentFilterId}
                     loading={loadingSessions || websites.loading}
                     failed={!!error || inboxFailed || websites.failed}
-                    showEmptyState={!modelsMissing && agents.length > 0}
+                    showEmptyState={
+                      !modelsMissing &&
+                      agents.length > 0 &&
+                      (!websitesOnly || (!desktop && navOpen))
+                    }
                     pendingSelection={pendingSelection}
                     selectedAgentId={selectedAgentId}
                     selectedSessionId={starting ? null : selectedSessionId}
@@ -2182,11 +2227,13 @@ function ConnectedInbox({
           <Suspense fallback={null}>
             <WebsiteConversation inbox={websites} ui={connection?.ui ?? null} />
           </Suspense>
+        ) : websitesOnly && websites.loading ? (
+          <PaneLoading />
         ) : starting ? (
           startingPane
         ) : pendingSelection !== null && openConversation === null ? (
           <PaneLoading />
-        ) : openConversation ? (
+        ) : openConversation && !websitesOnly ? (
           <Conversation
             open={openConversation}
             loading={awaitingComposer ? startingPane : undefined}
@@ -2213,6 +2260,19 @@ function ConnectedInbox({
           <p className="m-auto text-sm text-dim">Chat couldn't load.</p>
         ) : !connection || directoryLoading ? (
           <PaneLoading />
+        ) : websitesOnly && !websites.loading && !websites.failed && !error ? (
+          !desktop && navOpen ? null : (
+            <EmptyState
+              className="inbox-empty"
+              variant="list"
+              description={null}
+              title={
+                websites.rows.length
+                  ? "Choose a website chat"
+                  : "No website chats yet"
+              }
+            />
+          )
         ) : modelsMissing && (agents.length > 0 || canCreateAgent) ? (
           <ModelSetup
             connection={connection}

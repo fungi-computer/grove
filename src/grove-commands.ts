@@ -19,6 +19,9 @@ const draftInputSchema = parseJsonObject(
 
 /** What Grove's own commands do in the live inbox. */
 export type GroveCommandActions = Readonly<{
+  /** Open the creation dialogs independently of the current conversation. */
+  createSession?: (() => void) | undefined;
+  createAgent?: (() => void) | undefined;
   /** Start a new conversation with the open conversation's Agent. */
   newConversation: () => void;
   /** Ask the host to show Grove's App permissions. */
@@ -49,6 +52,41 @@ export function groveCommands(
       projections: { slash: { aliases: ["new"], order: 20 }, palette: {} },
       handler: () => {
         actions().newConversation();
+      },
+    },
+    {
+      id: "new-session",
+      title: "New conversation…",
+      category: "Conversation",
+      projections: {
+        bindings: { values: ["ctrl+n", "<leader>n"] },
+        palette: {},
+      },
+      availability: () =>
+        actions().createSession
+          ? { status: "available" }
+          : {
+              status: "unavailable",
+              reason: "Wait for Grove to finish opening.",
+            },
+      handler: () => {
+        actions().createSession?.();
+      },
+    },
+    {
+      id: "new-agent",
+      title: "New Agent…",
+      category: "Conversation",
+      projections: {
+        bindings: { values: ["ctrl+shift+n", "<leader>a"] },
+        palette: {},
+      },
+      availability: () =>
+        actions().createAgent
+          ? { status: "available" }
+          : { status: "unavailable", reason: "Agent creation is unavailable." },
+      handler: () => {
+        actions().createAgent?.();
       },
     },
     {
@@ -125,6 +163,8 @@ export function useGroveCommands(
 ): WhistleRuntime {
   const latest = useRef(actions);
   latest.current = actions;
+  const canCreateAgent = actions.createAgent !== undefined;
+  const canCreateSession = actions.createSession !== undefined;
   const catalog = useMemo(() => groveCommands(() => latest.current), []);
   const runtime = useMemo(() => createWhistle(), []);
   useEffect(() => {
@@ -139,7 +179,7 @@ export function useGroveCommands(
   }, [catalog, runtime]);
   useEffect(
     () => (host ? registerCatalog(host, catalog) : undefined),
-    [catalog, host],
+    [catalog, host, canCreateAgent, canCreateSession],
   );
   return runtime;
 }

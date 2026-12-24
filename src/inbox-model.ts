@@ -144,6 +144,7 @@ function placement(row: InboxRow): InboxPlacement {
 /**
  * Preserve scan order between explicit reorder points. Only a new row or a
  * foreign Session gaining attention lifts; the open Session reserves its slot.
+ * Any row whose work ended leaves "Working".
  * Hands-on holds retain the last attention facts so deferred moves are not lost.
  */
 export function orderInbox(
@@ -167,18 +168,23 @@ export function orderInbox(
       a.agentId.localeCompare(b.agentId) ||
       a.sessionId.localeCompare(b.sessionId),
   );
+  // A steady place may be out of order, but "Working" would be untrue.
+  const settled = (entry: InboxPlacement): boolean =>
+    entry.shelf === "Working" && live.get(entry.key)?.tier !== "running";
   const prior = new Map(previous?.map((entry) => [entry.key, entry]));
   const lifted = ranked.map(placement).filter((entry) => {
     const old = prior.get(entry.key);
     return (
       old === undefined ||
+      settled(old) ||
       (entry.key !== context.openKey &&
         entry.attention !== null &&
         entry.attention !== old.attention)
     );
   });
   const liftedKeys = new Set(lifted.map((entry) => entry.key));
-  const pinned = prior.get(context.openKey ?? "");
+  const open = prior.get(context.openKey ?? "");
+  const pinned = open === undefined || settled(open) ? undefined : open;
   const pinIndex =
     pinned === undefined
       ? -1

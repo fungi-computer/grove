@@ -109,7 +109,7 @@ export const appBackend = defineAppBackend<GroveMethodContext>({
     }),
     sendMessage: defineAppMethod({
       description:
-        "Send follow-up text into an existing authorized Session without interrupting it. Limited to ten sends per minute per installation and Session; returns send_budget_exceeded with retryAfterMs when full. This does not create a Session.",
+        "Send follow-up text into an existing authorized Session without interrupting it. Limited to 600 sends per minute per installation and Session; returns send_budget_exceeded with retryAfterMs when full. This does not create a Session.",
       effect: "write",
       label: "Send a message to a conversation",
       requires: ["agent.send"],

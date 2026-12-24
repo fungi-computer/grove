@@ -1,6 +1,8 @@
 import * as Redacted from "effect/Redacted";
-import { visibleApprovalText } from "@fungi.computer/approvals/text";
-import { interactionTitleLimit } from "@fungi.computer/whistle/wire";
+import {
+  oneApprovalLine,
+  visibleApprovalText,
+} from "@fungi.computer/approvals/text";
 import { approvals } from "@fungi.computer/agar/approvals";
 import type { CapabilityDirectory } from "@fungi.computer/agar";
 import {
@@ -10,22 +12,25 @@ import {
   type ApprovalAnswerInput,
 } from "@fungi.computer/approvals";
 import {
-  approvalCardCopy,
   approvalRefusal,
+  createParakeetInteractions,
   useApprovalAwaiting,
   useParakeetInteractions,
   useTimeline,
   type ApprovalSource,
 } from "@fungi.computer/parakeet/headless";
+import { ApprovalCard } from "@fungi.computer/parakeet";
 import { Button } from "@fungi.computer/caps/components/button";
-import { failureMessage } from "@fungi.computer/agar/errors";
+import { Status } from "@fungi.computer/caps/components/status";
 import { useWaitingRecordIds } from "./approval-awaiting.js";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -38,7 +43,7 @@ function publicationCoverage(
 ): string | undefined {
   switch (operation) {
     case "sites.publish":
-      return "publishing Sites, and also Apps, forks and Team dashboard changes";
+      return "publishing Sites and changing who can open them, and also Apps, forks and Team dashboard changes";
     case "apps.fork":
       return "forking Apps, and also other Apps, Sites and Team dashboard changes";
     case "apps.publish":
@@ -84,7 +89,9 @@ function ApprovalOwner({
     let active = true;
     async function read() {
       try {
-        const next = await capabilities.require(approvals).get({ recordId });
+        const next = await capabilities
+          .require(approvals)
+          .get({ recordId, readsFingerprint: true });
         if (active) show(next);
       } catch (cause) {
         console.warn("Grove could not read the approval", cause);
@@ -103,11 +110,6 @@ function ApprovalOwner({
   const agentName = visibleApprovalText(
     view?.record.requester.displayName ?? "this Agent",
   );
-  const namedTitle = `Give ${agentName} the Publish Apps permission?`;
-  const fullNameFits = namedTitle.length <= interactionTitleLimit;
-  const permissionTitle = fullNameFits
-    ? namedTitle
-    : "Give this Agent the Publish Apps permission?";
   const coverage = publicationCoverage(view?.record.operation);
   const family =
     view?.canSetAutoApprove === true &&
@@ -123,22 +125,13 @@ function ApprovalOwner({
         };
       },
       answer: async (input) => {
-        const answer =
-          input.decision === "always-allow"
-            ? undefined
-            : {
-                recordId: input.recordId,
-                decision: input.decision,
-                expectedRevision: input.expectedRevision,
-              };
-        if (answer === undefined)
+        const { decision, ...pinned } = input;
+        if (decision === "always-allow")
           return { kind: "refused", reason: "not-eligible" };
-        const result = await answerApproval(
-          capabilities,
-          input.denialNote === undefined
-            ? answer
-            : { ...answer, denialNote: input.denialNote },
-        );
+        const result = await answerApproval(capabilities, {
+          ...pinned,
+          decision,
+        });
         // The owner's returned view, never an assumption that the answer applied.
         if (result.kind === "answered") show(result.view);
         return result;
@@ -147,25 +140,24 @@ function ApprovalOwner({
         !family || module === undefined || access === undefined
           ? undefined
           : {
-              label:
-                module === "git.team.apps"
-                  ? "Always allow (gives the Publish Apps permission)"
-                  : `Always allow ${appName} to ${access === "write" ? "make changes" : "act outside Fungi"}`,
-              confirmation:
+              copy:
                 module === "git.team.apps"
                   ? {
-                      title: permissionTitle,
-                      label: "Give permission",
+                      label: "Always allow…",
+                      title: `Give ${agentName} the Publish Apps permission?`,
+                      facts: [],
+                      body: `This covers ${coverage ?? "publishing"}, without asking again. You can take it back in the Agent’s Connectors permissions.`,
+                      confirm: "Give permission",
+                      active: `Publish Apps is on for ${agentName}. Approve this action to continue.`,
                     }
-                  : undefined,
-              summary:
-                module === "git.team.apps" && coverage !== undefined
-                  ? `This covers ${coverage}, without asking again. You can take it back in the Agent’s Connectors permissions.${fullNameFits ? "" : ` Agent: ${agentName}.`}`
-                  : undefined,
-              activeSummary:
-                module === "git.team.apps"
-                  ? `Publish Apps is on for ${agentName}. Approve this action to continue.`
-                  : undefined,
+                  : {
+                      label: "Always allow…",
+                      title: `Always allow ${visibleApprovalText(appName)} to ${access === "write" ? "make changes" : "act outside Fungi"}?`,
+                      facts: [],
+                      body: `${agentName} then ${access === "write" ? "makes changes in" : "acts outside Fungi through"} ${visibleApprovalText(appName)} without asking, until you choose Ask first under Full access beside its name.`,
+                      confirm: "Always allow",
+                      active: `Automatic approval is on for ${visibleApprovalText(appName)}. Approve this action to continue.`,
+                    },
               enable: async () => {
                 const result = await capabilities
                   .require(approvals)
@@ -192,8 +184,6 @@ function ApprovalOwner({
     access,
     appName,
     agentName,
-    permissionTitle,
-    fullNameFits,
     coverage,
     show,
     store,
@@ -212,14 +202,10 @@ function ApprovalOwner({
   useApprovalAwaiting({
     source,
     store,
-    enabled: true,
     home: "",
     width: 72,
     noteLimit: MAX_APPROVAL_DENIAL_NOTE_LENGTH,
     onFailure: reportFailure,
-    onUnshowable: (message) => {
-      store.toast({ variant: "error", message });
-    },
   });
   return null;
 }
@@ -280,27 +266,55 @@ function answerApproval(
   return capabilities.require(approvals).answer(input);
 }
 
-/** A standalone review of the same ledger record the Session composer answers. */
+/** One line of a request's own words, safe to draw beside Approve. */
+const rowText = (text: string) => visibleApprovalText(oneApprovalLine(text));
+
+/**
+ * A row of the Approvals tab: the conversation's own card for one ledger
+ * record, folded to a line until the person opens it. Folded or open, the same
+ * card takes the press, so its half second covers both.
+ */
 export function ApprovalRequestCard({
   view,
   capabilities,
+  placement,
+  onMoved,
   onChanged,
   notify,
 }: Readonly<{
   view: ApprovalView;
   capabilities: CapabilityDirectory;
+  /** Changes whenever this row may have moved under the pointer. */
+  placement: string;
+  /** This row changed its height, so the rows below it moved. */
+  onMoved: () => void;
   onChanged: () => void;
   notify: (message: string) => void;
 }>) {
-  const [pending, setPending] = useState(false);
-  const sending = useRef(false);
   const { record } = view;
-  const copy = approvalCardCopy(view, undefined, {
-    width: 72,
-    home: "",
-    now: Date.now(),
-  }).content;
-  const fields = record.description.fields ?? [];
+  const [open, setOpen] = useState(false);
+  const card = useRowCard({
+    view,
+    capabilities,
+    onChanged,
+    notify,
+  });
+  const drawn = useSyncExternalStore(
+    card?.subscribe ?? noSubscription,
+    card?.snapshot ?? noCard,
+  );
+  // All that decides how tall this row is; undefined once it is answered.
+  const { step, details, whole } = drawn?.state ?? {};
+  const moved = useRef(onMoved);
+  moved.current = onMoved;
+  useLayoutEffect(() => {
+    moved.current();
+  }, [open, step, details, whole]);
+  useLayoutEffect(() => {
+    // A folded row asks nothing but the request itself.
+    if (!open) card?.dispatch({ type: "back" });
+    card?.dispatch({ type: "appear" });
+  }, [card, open, placement]);
   const origin = record.description.source;
   const sourceLabel =
     origin?.kind === "channel"
@@ -313,115 +327,176 @@ export function ApprovalRequestCard({
       ? `${sourceLabel} · via ${origin.via.join(" → ")}`
       : sourceLabel,
   );
-  const action =
+  const requester = rowText(record.requester.displayName);
+  const action = rowText(
     record.description.subject?.operationLabel ??
-    `${record.module}.${record.operation}`;
+      `${record.module}.${record.operation}`,
+  );
+  // The input's first values say who or what it is about before anything opens.
+  const about = [
+    ...(record.description.fields ?? [])
+      .slice(0, 3)
+      .map(({ label, value }) => `${label}: ${value}`),
+    record.description.summary ?? "",
+  ]
+    .filter((part) => part !== "")
+    .map(rowText)
+    .join(" · ");
   const minutes = Math.max(
     0,
     Math.floor((Date.now() - record.requestedAt) / 60_000),
   );
-  async function answer(decision: "approve" | "deny") {
-    if (sending.current) return;
-    sending.current = true;
-    setPending(true);
-    try {
-      const result = await answerApproval(capabilities, {
-        recordId: record.recordId,
-        expectedRevision: record.revision,
-        decision,
-      });
-      if (result.kind === "refused")
-        notify(approvalRefusal(result.reason, decision));
-      onChanged();
-    } catch (cause) {
-      const message = failureMessage(
-        "Couldn't send your approval answer",
-        cause,
-      );
-      reportFailure(cause);
-      notify(message);
-    } finally {
-      sending.current = false;
-      setPending(false);
-    }
+  function deny() {
+    // Folded, Deny sends at once, so it waits for the half second as well.
+    if (card?.snapshot().state.armed !== true) return;
+    card.dispatch({ type: "deny" });
+    // A reason begun while the row was open is not on screen: never send it.
+    card.dispatch({ type: "note", text: "" });
+    card.dispatch({ type: "deny" });
   }
   return (
     <article
-      aria-label={`${record.requester.displayName}: ${action}`}
+      aria-label={`${requester}: ${action}`}
+      // Its half second: a press now was meant for what was here before.
+      aria-busy={drawn?.state.armed !== true || undefined}
       className="border-b border-base-300 last:border-b-0"
     >
-      <div className="grid grid-cols-[1fr_auto] items-start gap-x-3 px-3 py-1 @min-[800px]:grid-cols-[minmax(7rem,1fr)_minmax(12rem,3fr)_minmax(7rem,1fr)_3rem_10rem] @min-[800px]:items-center @min-[800px]:py-0">
-        <span className="flex min-w-0 items-center gap-2 text-sm @min-[800px]:h-8">
-          <span
-            aria-hidden="true"
-            className="size-2 flex-none rounded-full bg-warning"
-          />
-          {record.requester.displayName}
-        </span>
-        <details className="col-span-2 row-start-2 min-w-0 text-sm @min-[800px]:col-span-1 @min-[800px]:row-start-auto">
-          <summary className="cursor-pointer py-1 [overflow-wrap:anywhere] @min-[800px]:truncate">
+      <div className="flex flex-col @min-[800px]:h-8 @min-[800px]:flex-row @min-[800px]:items-center">
+        <button
+          type="button"
+          aria-expanded={open}
+          disabled={!view.canAnswer}
+          className="grid min-h-8 min-w-0 flex-1 cursor-pointer grid-cols-[1fr_auto] items-center gap-x-3 px-3 py-1 text-left text-sm @min-[800px]:grid-cols-[minmax(7rem,1fr)_minmax(12rem,3fr)_minmax(7rem,1fr)_3rem] @min-[800px]:py-0 pointer-coarse:min-h-11"
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <Status
+              glyph="dot"
+              size="compact"
+              tone="warning"
+              aria-label="Waiting for you"
+            />
+            {requester}
+          </span>
+          <span className="col-span-2 row-start-2 line-clamp-3 min-w-0 [overflow-wrap:anywhere] @min-[800px]:col-span-1 @min-[800px]:row-start-auto @min-[800px]:line-clamp-1">
             {action}
-          </summary>
-          <div className="space-y-2 pb-3">
-            <dl className="space-y-1">
-              {fields.map((field, index) => (
-                <div key={index}>
-                  <dt className="text-dim">{field.label}</dt>
-                  <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                    {field.value}
-                  </dd>
-                </div>
-              ))}
-              {record.description.omittedFields ? (
-                <div>
-                  <dt>More input fields</dt>
-                  <dd>{record.description.omittedFields}</dd>
-                </div>
-              ) : null}
-              {copy.details?.map((field) => (
-                <div key={field.label}>
-                  <dt className="text-dim">{field.label}</dt>
-                  <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                    {field.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            {about === "" ? null : <span className="text-dim"> · {about}</span>}
+          </span>
+          <span
+            aria-label="Source"
+            className="col-span-2 text-xs text-dim @min-[800px]:col-span-1"
+          >
+            {source}
+          </span>
+          <time
+            dateTime={new Date(record.requestedAt).toISOString()}
+            className="col-start-2 row-start-1 text-right text-xs text-dim @min-[800px]:col-start-auto @min-[800px]:row-start-auto @min-[800px]:text-left"
+          >
+            {minutes < 1 ? "Now" : `${String(minutes)}m`}
+          </time>
+        </button>
+        {open || !view.canAnswer ? null : (
+          <div className="flex flex-none gap-2 px-3 pb-2 @min-[800px]:pb-0 @min-[800px]:pl-0">
+            <Button
+              size="sm"
+              variant="outline"
+              className="pointer-coarse:min-h-11 pointer-coarse:flex-1"
+              disabled={drawn?.state.step !== "review"}
+              onClick={deny}
+            >
+              Deny
+            </Button>
+            <Button
+              size="sm"
+              className="pointer-coarse:min-h-11 pointer-coarse:flex-1"
+              disabled={drawn?.state.step !== "review"}
+              onClick={() => {
+                card?.dispatch({ type: "approve" });
+              }}
+            >
+              Approve once
+            </Button>
           </div>
-        </details>
-        <span
-          aria-label="Source"
-          className="col-span-2 text-xs text-dim @min-[800px]:col-span-1"
-        >
-          {source}
-        </span>
-        <time
-          dateTime={new Date(record.requestedAt).toISOString()}
-          className="col-start-2 row-start-1 text-right text-xs text-dim @min-[800px]:col-start-auto @min-[800px]:row-start-auto @min-[800px]:text-left"
-        >
-          {minutes < 1 ? "Now" : `${String(minutes)}m`}
-        </time>
-        <div className="col-span-2 flex gap-2 py-1 @min-[800px]:col-span-1 @min-[800px]:py-0">
-          <Button
-            size="sm"
-            disabled={pending || !view.canAnswer}
-            onClick={() => void answer("approve")}
-          >
-            Approve
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pending || !view.canAnswer}
-            onClick={() => void answer("deny")}
-          >
-            Deny
-          </Button>
-        </div>
-        <p className="col-span-2 pb-2 text-xs text-dim @min-[800px]:col-span-5">
-          {copy.summary}
-        </p>
+        )}
       </div>
+      {open && view.canAnswer && card !== undefined ? (
+        <div className="px-3 pb-2">
+          <ApprovalCard
+            key={card.key}
+            card={card}
+            onLeave={() => {
+              setOpen(false);
+            }}
+          />
+        </div>
+      ) : null}
     </article>
   );
+}
+
+const noCard = () => undefined;
+const noSubscription = () => () => undefined;
+
+/** Hold one row's request on the card the conversation uses. */
+function useRowCard({
+  view,
+  capabilities,
+  onChanged,
+  notify,
+}: Readonly<{
+  view: ApprovalView;
+  capabilities: CapabilityDirectory;
+  onChanged: () => void;
+  notify: (message: string) => void;
+}>) {
+  const [store] = useState(createParakeetInteractions);
+  const latest = useRef(view);
+  const listeners = useRef(new Set<() => void>());
+  useEffect(() => {
+    latest.current = view;
+    for (const listener of listeners.current) listener();
+  }, [view]);
+  const callbacks = useRef({ onChanged, notify });
+  callbacks.current = { onChanged, notify };
+  const source = useMemo<ApprovalSource>(
+    () => ({
+      snapshot: () => latest.current,
+      subscribe: (listener) => {
+        listeners.current.add(listener);
+        return () => {
+          listeners.current.delete(listener);
+        };
+      },
+      answer: async ({ decision, ...shown }) => {
+        // A standing permission is given in the conversation, never here.
+        if (decision === "always-allow")
+          return { kind: "refused", reason: "not-eligible" };
+        try {
+          return await answerApproval(capabilities, { ...shown, decision });
+        } finally {
+          callbacks.current.onChanged();
+        }
+      },
+    }),
+    [capabilities],
+  );
+  useApprovalAwaiting({
+    source,
+    store,
+    home: "",
+    width: 72,
+    noteLimit: MAX_APPROVAL_DENIAL_NOTE_LENGTH,
+    onFailure: reportFailure,
+  });
+  useEffect(
+    () =>
+      store.subscribeToasts(({ message }) => {
+        callbacks.current.notify(message);
+      }),
+    [store],
+  );
+  const { approvals } = useSyncExternalStore(store.subscribe, store.snapshot);
+  return approvals.current;
 }

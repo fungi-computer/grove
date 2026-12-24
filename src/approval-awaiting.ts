@@ -39,7 +39,7 @@ export function useWaitingRecordIds(
       try {
         const page = await directory
           .require(approvals)
-          .list({ state: "pending", limit: 100 });
+          .list({ state: "pending", limit: 100, readsFingerprint: true });
         const next = page.items
           .filter(
             (view) =>
@@ -88,7 +88,7 @@ export function useAwaitingApprovalSessions(
       try {
         const page = await directory
           .require(approvals)
-          .list({ state: "pending", limit: 100 });
+          .list({ state: "pending", limit: 100, readsFingerprint: true });
         const next = new Set(
           page.items.flatMap((view) => {
             const { agentId, sessionId } = view.record.requester;

@@ -1,3 +1,4 @@
+import type { AgentModelList } from "@fungi.computer/shiitake/model-list";
 import type { ModelPreference } from "@fungi.computer/session-wire/model-preference";
 import type { StartDeadlines } from "./deadline.js";
 import { openAppAgent, type AppAgent } from "@fungi.computer/agar/agents";
@@ -172,6 +173,14 @@ export function Conversation({
   );
   const effectiveModel =
     modelState?.session === session ? modelState.model : undefined;
+  const [offered, setOffered] = useState<AgentModelList>();
+  const chooseModel = useCallback(
+    async (model: ModelPreference) => {
+      await session.modelPreference.set(model);
+      onEffectiveModel(model);
+    },
+    [session, onEffectiveModel],
+  );
   const pane = useRef<HTMLElement>(null);
   useEffect(() => {
     pane.current?.toggleAttribute("inert", opening);
@@ -194,6 +203,7 @@ export function Conversation({
             commands={commands}
             onForked={onForked}
             onEffectiveModel={onEffectiveModel}
+            onModels={setOffered}
             readModels={renderConversation === undefined}
           />
         </Suspense>
@@ -205,6 +215,8 @@ export function Conversation({
           <ParakeetConversation
             session={session}
             effectiveModel={effectiveModel}
+            offeredModels={offered}
+            chooseModel={chooseModel}
             draftIdentity={{ agentId: open.agentId, sessionId: open.sessionId }}
             connection={connection}
             commands={commands}

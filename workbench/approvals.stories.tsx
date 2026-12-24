@@ -1,3 +1,4 @@
+import { approvals } from "@fungi.computer/agar/approvals";
 import { useWorkbenchWindowChrome } from "./window-chrome.fixture.js";
 import type { Story, StoryDefault } from "@ladle/react";
 import { useEffect, useMemo, useState } from "react";
@@ -70,6 +71,20 @@ export const LongConversation: Story = () => (
         ],
       })
     }
+  />
+);
+
+/** The successful empty read, with the same live Inbox and approval capability. */
+export const Empty: Story = () => (
+  <Frame
+    create={() => {
+      const fixture = createApprovalsFixture();
+      fixture.capabilities.provide(approvals, {
+        ...fixture.handle,
+        list: () => Promise.resolve({ items: [], nextCursor: null }),
+      });
+      return fixture;
+    }}
   />
 );
 

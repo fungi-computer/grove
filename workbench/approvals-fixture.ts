@@ -50,7 +50,7 @@ export function createApprovalsFixture(
               ],
           summary: fork
             ? "Creates a Team-owned App fork and repository."
-            : "12 files, 4 KB. Publishes the captured Site as public. Anyone with its URL can view it.",
+            : "Publishes the captured Site as public. Anyone with its URL can view it.",
           inputBytes: 2,
           inputSha256: "a".repeat(64),
         },
@@ -67,6 +67,7 @@ export function createApprovalsFixture(
       inputJson: "{}",
       canAnswer: true,
       canSetAutoApprove: true,
+      fingerprint: String(index + 1).repeat(64),
     }),
   );
   const standingPermissionCalls: unknown[] = [];
@@ -82,16 +83,20 @@ export function createApprovalsFixture(
       Promise.resolve(
         records.find((view) => view.record.recordId === recordId) ?? null,
       ),
-    answer: ({ recordId, expectedRevision, decision }) => {
+    answer: ({ recordId, expectedRevision, decision, fingerprint }) => {
       const view = records.find((view) => view.record.recordId === recordId);
       if (!view)
         return Promise.resolve({ kind: "refused", reason: "not-found" });
       if (view.record.state !== "pending")
         return Promise.resolve({ kind: "refused", reason: "already-answered" });
-      if (view.record.revision !== expectedRevision)
+      if (
+        view.record.revision !== expectedRevision ||
+        (decision === "approve" && fingerprint !== view.fingerprint)
+      )
         return Promise.resolve({ kind: "refused", reason: "stale-revision" });
       const updated: ApprovalView = {
         ...view,
+        fingerprint: null,
         record: {
           ...view.record,
           state: decision === "approve" ? "approved" : "denied",

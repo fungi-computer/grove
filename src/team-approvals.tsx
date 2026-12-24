@@ -7,7 +7,13 @@ import { capabilityQuery, queryKeys } from "@fungi.computer/agar/query";
 import { useStore } from "@fungi.computer/agar/react";
 import { Button } from "@fungi.computer/caps/components/button";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { lazyGroveModule } from "./lost-module.js";
 const ApprovalRequestCard = lazyGroveModule(async () => {
   const module = await import("./approval-owners.js");
@@ -33,7 +39,8 @@ export function useTeamApprovals(connection: AppRoot | null) {
     connection,
     approvals,
     queryKeys.of(connection, "team-approvals"),
-    (client) => client.list({ state: "pending", limit: 100 }),
+    (client) =>
+      client.list({ state: "pending", limit: 100, readsFingerprint: true }),
   );
   const query = useInfiniteQuery({
     queryKey: options.queryKey,
@@ -42,8 +49,13 @@ export function useTeamApprovals(connection: AppRoot | null) {
       if (!connection) throw new Error("No App connection");
       const input: ApprovalListInput =
         pageParam === ""
-          ? { state: "pending", limit: 100 }
-          : { state: "pending", limit: 100, cursor: pageParam };
+          ? { state: "pending", limit: 100, readsFingerprint: true }
+          : {
+              state: "pending",
+              limit: 100,
+              readsFingerprint: true,
+              cursor: pageParam,
+            };
       return connection.capabilities.require(approvals).list(input);
     },
     initialPageParam: "",
@@ -88,6 +100,19 @@ export function TeamApprovals({
   const message = failure
     ? failureMessage("Couldn't load Team approvals", failure)
     : null;
+  // A press meant for one row must not reach the row that takes its place.
+  const [moves, setMoves] = useState(0);
+  const onMoved = useCallback(() => {
+    setMoves((count) => count + 1);
+  }, []);
+  const placement = JSON.stringify([
+    moves,
+    ...items.map(({ record, fingerprint }) => [
+      record.recordId,
+      record.revision,
+      fingerprint,
+    ]),
+  ]);
   const notified = useRef<string | null>(null);
   useEffect(() => {
     if (!message || notified.current === message) return;
@@ -97,6 +122,18 @@ export function TeamApprovals({
       message,
     });
   }, [message, connection]);
+  if (
+    query.isSuccess &&
+    inbox.status === "live" &&
+    !failure &&
+    !query.hasNextPage &&
+    items.length === 0
+  )
+    return (
+      <section aria-label="Team approvals" className="p-3 text-sm text-dim">
+        Nothing needs your approval
+      </section>
+    );
   return (
     <section
       aria-label="Team approvals"
@@ -105,20 +142,23 @@ export function TeamApprovals({
       <div className="overflow-hidden rounded-field border border-base-300">
         <div
           aria-hidden="true"
-          className="hidden h-8 grid-cols-[minmax(7rem,1fr)_minmax(12rem,3fr)_minmax(7rem,1fr)_3rem_10rem] items-center gap-x-3 border-b border-base-300 px-3 text-xs text-dim @min-[800px]:grid"
+          className="hidden h-8 grid-cols-[minmax(7rem,1fr)_minmax(12rem,3fr)_minmax(7rem,1fr)_3rem] items-center gap-x-3 border-b border-base-300 px-3 text-xs text-dim @min-[800px]:grid"
         >
           <span>Agent</span>
           <span>Action</span>
           <span>Source</span>
           <span>Age</span>
-          <span />
         </div>
         {items.map((view) => (
           <ApprovalRequestCard
             key={view.record.recordId}
             view={view}
             capabilities={connection.capabilities}
-            onChanged={() => void query.refetch()}
+            placement={placement}
+            onMoved={onMoved}
+            onChanged={() => {
+              void query.refetch();
+            }}
             notify={(message) => {
               showConversationToast(connection.ui, {
                 variant: "error",
@@ -127,15 +167,13 @@ export function TeamApprovals({
             }}
           />
         ))}
-        {items.length > 0 ? null : (
-          <p className="p-3 text-sm text-dim">
-            {failure
-              ? "Approvals could not be loaded. Try refreshing."
-              : query.isPending || inbox.status !== "live"
-                ? "Loading approvals…"
-                : "No requests waiting for you outside your Inbox."}
+        {items.length === 0 &&
+        !failure &&
+        (query.isPending || inbox.status !== "live") ? (
+          <p role="status" className="p-3 text-sm text-dim">
+            Loading approvals…
           </p>
-        )}
+        ) : null}
       </div>
       <div className="mt-3 flex gap-2">
         <Button

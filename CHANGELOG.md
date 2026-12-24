@@ -1,5 +1,65 @@
 # @fungi.computer/grove
 
+## 0.44.0
+
+### Minor Changes
+
+- Changes since 0.43.13:
+
+  - fix(oyster): clear Working in the desktop inbox soon after a chat stops
+  - fix(grove): keep a sent message from coming back when its window closes
+  - fix(agar-browser): create preview commands without a page
+  - fix(approvals): let a newer Grove work on a host from 0.163
+  - fix(parakeet): keep Approve and Deny in view in a small window
+  - fix(approvals): let pages from 0.163 read, approve and deny
+  - fix(grove): keep the Take over bar as low as other bars
+  - fix(hub): say a publication's size once
+  - fix(grove): a folded deny sends no reason the person cannot see
+  - fix(grove): a second press never answers the next request in the list
+  - fix(parakeet): keep the complete input under details
+  - fix(parakeet): let the first click into Grove approve
+  - fix(grove): move a finished chat out of Working
+  - feat(hub): fit a model answer into the credit a Team has
+  - fix(grove): answer from the closed row in the approvals tab
+  - fix(sites): say that publish permission also covers who can open a site
+  - fix(parakeet): answer an approval with one press, and never by accident
+  - fix(approvals): let whoever may give an app its always allow take it back
+  - feat(hub): let credit decide how many Computers run
+  - feat(grove): undo an always allow rule with ask first
+  - fix(approvals): approve and deny from the closed card and in Discord
+  - fix(grove): name the chosen model as the picker does
+  - feat(approvals): show the whole request above the message box
+  - feat(approvals): bind every answer to what the person was shown
+  - fix(hub): show truthful Team membership screens
+  - fix(grove): adapt the approval refresh callback
+  - fix(apps): tighten empty views and controls
+  - fix(apps): clarify first setup and Team pages
+  - fix(grove): keep approval questions visible in small windows
+  - feat(grove): register creation shortcuts
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.5.0
+  - @fungi.computer/agar@0.50.0
+  - @fungi.computer/approvals@0.7.0
+  - @fungi.computer/caps@0.27.9
+  - @fungi.computer/knapsack@0.6.7
+  - @fungi.computer/parakeet@0.28.0
+  - @fungi.computer/session-wire@0.0.86
+  - @fungi.computer/shiitake-extensions@0.18.0
+  - @fungi.computer/shiitake@0.30.0
+  - @fungi.computer/whistle@0.7.0
+
 ## 0.43.13
 
 ### Patch Changes

@@ -63,6 +63,9 @@ export class DraftMirror {
   private limited = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private nextWrite = 0;
+  /** A send emptied the box or changed what is unconfirmed: save without a pause. */
+  private urgent = false;
+  private urgentSaveDue = false;
   private version = 0;
   private listeners = new Set<() => void>();
 
@@ -202,12 +205,15 @@ export class DraftMirror {
     if (this.closed || !this.ready) return;
     const entry: Entry = { ...owner, text };
     if (unsent.length > 0) entry.unsent = [...unsent];
-    const same =
-      text === this.text(owner) &&
-      unsentKey(entry) ===
-        unsentKey({ ...entry, unsent: [...this.unsent(owner)] });
+    const previous = this.text(owner);
+    const unsentChanged =
+      unsentKey(entry) !==
+      unsentKey({ ...entry, unsent: [...this.unsent(owner)] });
     this.current.set(keyOf(owner), entry);
-    if (same) return;
+    if (text === previous && !unsentChanged) return;
+    // The window may close right after a send. What is saved then must not put
+    // a sent message back in the box, nor lose one that is still on its way.
+    if (unsentChanged || text === "") this.urgent = true;
     this.desired.set(keyOf(owner), entry);
     this.edited.add(keyOf(owner));
     this.publish();
@@ -297,18 +303,31 @@ export class DraftMirror {
     this.schedule();
   }
 
-  private schedule() {
-    if (
+  private canSave() {
+    return !(
       this.closed ||
       this.failure ||
       this.conflicts.size > 0 ||
       this.saving ||
       this.retrying ||
       this.retryPending ||
-      this.timer !== undefined ||
       this.desired.size === 0
-    )
+    );
+  }
+
+  /** Typing is saved at most once a second; a send is saved in the same task. */
+  private schedule() {
+    if (!this.canSave()) return;
+    if (this.urgent) {
+      if (this.urgentSaveDue) return;
+      this.urgentSaveDue = true;
+      queueMicrotask(() => {
+        this.urgentSaveDue = false;
+        if (this.canSave()) void this.save();
+      });
       return;
+    }
+    if (this.timer !== undefined) return;
     this.timer = setTimeout(
       () => {
         this.timer = undefined;
@@ -346,6 +365,11 @@ export class DraftMirror {
 
   private async save() {
     if (this.storage === null || this.retrying || this.readSuperseded()) return;
+    if (this.timer !== undefined) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    }
+    this.urgent = false;
     this.saving = true;
     this.nextWrite = Date.now() + 1000;
     const staged = new Map(this.desired);

@@ -115,16 +115,14 @@ export function IssueBoard({
                   ? "Showing the last successful index."
                   : "No successful index is available yet."
                 : !snapshot
-                  ? "No indexed commits are available yet."
+                  ? "No issues yet"
                   : ""}
         </p>
       )}
       {snapshot ? (
         <>
           <IssueColumns records={snapshot.report.records} />
-          {snapshot.report.records.length === 0 ? (
-            <p>No issues in this index.</p>
-          ) : null}
+          {snapshot.report.records.length === 0 ? <p>No issues yet</p> : null}
         </>
       ) : null}
     </section>

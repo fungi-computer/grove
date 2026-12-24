@@ -20,6 +20,7 @@ export function ConversationCommands({
   onForked,
   readModels,
   onEffectiveModel,
+  onModels,
 }: {
   connection: AppRoot | null;
   agentId: string;
@@ -28,6 +29,8 @@ export function ConversationCommands({
   onForked: (sessionId: string) => void;
   readModels: boolean;
   onEffectiveModel: (model: ModelPreference | null | undefined) => void;
+  /** The models this Agent may use, once the host has listed them. */
+  onModels?: ((models: AgentModelList) => void) | undefined;
 }) {
   const [revision, setRevision] = useState(0);
   const [modelCatalog, setModelCatalog] = useState<
@@ -46,8 +49,9 @@ export function ConversationCommands({
       controller.signal,
     ).then(
       (models) => {
-        if (!controller.signal.aborted)
-          setModelCatalog({ kind: "ready", models });
+        if (controller.signal.aborted) return;
+        setModelCatalog({ kind: "ready", models });
+        onModels?.(models);
       },
       (cause: unknown) => {
         if (!controller.signal.aborted)
@@ -82,7 +86,15 @@ export function ConversationCommands({
     return () => {
       controller.abort();
     };
-  }, [connection, agentId, session, readModels, revision, onEffectiveModel]);
+  }, [
+    connection,
+    agentId,
+    session,
+    readModels,
+    revision,
+    onEffectiveModel,
+    onModels,
+  ]);
   useEffect(() => {
     // One source owns the Session namespace. The model key, Settings and
     // /model all invoke the same command and Shiitake preference owner.

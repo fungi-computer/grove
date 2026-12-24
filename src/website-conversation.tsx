@@ -55,7 +55,7 @@ export function WebsiteConversation({
       className="flex min-h-0 flex-1 flex-col"
       aria-label="Website conversation"
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-base-300 p-2">
+      <div className="flex min-h-8 items-center gap-2 border-b border-base-300 px-2">
         <span className="min-w-0 flex-1 text-sm">
           {conversation.heldByYou
             ? "You're replying. The Agent is paused."
@@ -65,7 +65,7 @@ export function WebsiteConversation({
         </span>
         {canManage ? (
           <Button
-            size="sm"
+            size="xs"
             disabled={action.isPending}
             onClick={() => {
               const target = {

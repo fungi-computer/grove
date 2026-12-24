@@ -1,3 +1,4 @@
+import type { AgentModelList } from "@fungi.computer/shiitake/model-list";
 import type { ModelPreference } from "@fungi.computer/session-wire/model-preference";
 import almanacClient from "@fungi.computer/shiitake-extensions/almanac/client";
 import {
@@ -21,7 +22,7 @@ import {
   type ParakeetSession,
   type ParakeetToolItem,
 } from "@fungi.computer/parakeet";
-import type { AppRoot, SetupState } from "@fungi.computer/agar";
+import type { AppRoot, AppUnsavedText, SetupState } from "@fungi.computer/agar";
 import { queryKeys } from "@fungi.computer/agar/query";
 import { useQueryClient } from "@tanstack/react-query";
 import type { RowV1 } from "@fungi.computer/gills";
@@ -147,10 +148,12 @@ function ComposeDraft({
   identity,
   children,
   loading,
+  connection,
 }: {
   identity: ParakeetDraftIdentity;
   children: ReactNode;
   loading?: ReactNode;
+  connection: AppRoot | null;
   prefill: Readonly<{
     requestId: string;
     text: string;
@@ -159,6 +162,26 @@ function ComposeDraft({
   onReady?: (() => void) | undefined;
 }) {
   const composer = useComposer();
+  const timeline = useTimeline();
+  const unsaved = useRef<readonly AppUnsavedText[]>([]);
+  // Pending/failed tail prompts come from this composer's local admissions;
+  // confirmed/accepted/owner-queued input and received history are not drafts.
+  unsaved.current = [
+    ...(composer.draft === ""
+      ? []
+      : [{ title: "Unsent message", text: composer.draft }]),
+    ...timeline.tail.flatMap((item) =>
+      item.kind === "user_message" &&
+      (item.status === "pending" || item.status === "failed") &&
+      item.text !== ""
+        ? [{ title: "Message without confirmation", text: item.text }]
+        : [],
+    ),
+  ];
+  useEffect(
+    () => connection?.window.onRecoverUnsavedText(() => unsaved.current),
+    [connection],
+  );
   const mirror = useDraftMirror();
   const unsent = useUnsentPrompts();
   const restoreUnsent = useRestoreUnsentPrompts();
@@ -288,6 +311,8 @@ export function hostFactsFor(
 export function ParakeetConversation({
   session,
   effectiveModel,
+  offeredModels,
+  chooseModel,
   draftIdentity,
   connection,
   commands,
@@ -304,6 +329,10 @@ export function ParakeetConversation({
 }: {
   session: ParakeetSession;
   effectiveModel?: ModelPreference | null | undefined;
+  /** The models this Agent may use, so the composer names one as the picker does. */
+  offeredModels?: AgentModelList | undefined;
+  /** Saves another model for this conversation; a refusal can then offer one. */
+  chooseModel?: ((model: ModelPreference) => Promise<void>) | undefined;
   loading?: ReactNode;
   draftIdentity: ParakeetDraftIdentity;
   connection: AppRoot | null;
@@ -339,8 +368,23 @@ export function ParakeetConversation({
   const draftPrefill = prompt === null ? (prefill ?? null) : null;
   // What the host knows, so the conversation can speak plainly before a run fails.
   const hostFacts = useMemo(
-    () => ({ ...hostFactsFor(models, ui), model: effectiveModel }),
-    [models, ui, effectiveModel],
+    () => ({
+      ...hostFactsFor(models, ui),
+      model: effectiveModel,
+      models: offeredModels,
+      chooseModel:
+        chooseModel === undefined
+          ? undefined
+          : (model: ModelPreference) =>
+              chooseModel(model).catch((cause: unknown) => {
+                showConversationToast(ui, {
+                  variant: "error",
+                  message: "The model was not changed. Try again.",
+                });
+                throw cause;
+              }),
+    }),
+    [models, ui, effectiveModel, offeredModels, chooseModel],
   );
   const onLink = useCallback(
     (href: string) => openAdmissionLink(ui, href),
@@ -388,6 +432,7 @@ export function ParakeetConversation({
       <ComposeDraft
         key={JSON.stringify([draftIdentity.agentId, draftIdentity.sessionId])}
         identity={draftIdentity}
+        connection={connection}
         prefill={draftPrefill}
         loading={loading}
         onPrefilled={onPrefilled}

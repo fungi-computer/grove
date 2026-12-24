@@ -314,14 +314,16 @@ export function useAgentFullAccess(
     ...capabilityQuery(app, approvals, key, (handle) =>
       agentId === null
         ? Promise.resolve(null)
-        : handle.getFullAccess({ agentId }),
+        : handle.getFullAccess({ agentId, readsRuleDetails: true }),
     ),
     enabled: canUse && agentId !== null,
   });
   const change = useMutation({
     mutationFn: (input: { agentId: string; enabled: boolean }) => {
       if (!app) throw new Error("No App connection");
-      return app.capabilities.require(approvals).setFullAccess(input);
+      return app.capabilities
+        .require(approvals)
+        .setFullAccess({ ...input, readsRuleDetails: true });
     },
     onSuccess: (result, input) => {
       // A refusal changes nothing; the state stays as the host last read it.
@@ -332,5 +334,25 @@ export function useAgentFullAccess(
         );
     },
   });
-  return { canUse, read, change };
+  const askFirst = useMutation({
+    mutationFn: ({
+      agentId,
+      rule: { module, access },
+    }: {
+      agentId: string;
+      rule: FullAccessState["exceptions"][number];
+    }) => {
+      if (!app) throw new Error("No App connection");
+      return app.capabilities.require(approvals).setAutoApprove({
+        scope: { agentId },
+        family: { module, access },
+        enabled: false,
+      });
+    },
+    onSuccess: (_result, { agentId }) =>
+      client.invalidateQueries({
+        queryKey: queryKeys.of(app, "agent-full-access", agentId),
+      }),
+  });
+  return { canUse, read, change, askFirst };
 }

@@ -22,7 +22,8 @@ import { useState } from "react";
  * Per-Agent Full access: the member's explicit choice that this Agent's App
  * writes and outside actions run without asking. The badge shows whenever it
  * is on, to every viewer; only a holder the host allows (`canSet`) gets the
- * control. Publishing, builds and other human-only requests still ask.
+ * switch. Whoever may give one App's "always allow" finds that rule here and
+ * can take it back. Publishing, builds and other human-only requests still ask.
  */
 export function AgentFullAccessControl({
   agentId,
@@ -30,6 +31,7 @@ export function AgentFullAccessControl({
   state,
   loading,
   change,
+  askFirst,
 }: {
   agentId: string;
   name: string;
@@ -38,10 +40,19 @@ export function AgentFullAccessControl({
   loading: boolean;
   /** Resolves once the host has answered; the caller reports a refusal. */
   change: (enabled: boolean) => Promise<void>;
+  /** Take back this Agent's "always allow" for one App. */
+  askFirst: (rule: FullAccessState["exceptions"][number]) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const on = state?.enabled === true;
+  const takeBack = (rule: FullAccessState["exceptions"][number]) => {
+    if (busy) return;
+    setBusy(true);
+    void askFirst(rule).finally(() => {
+      setBusy(false);
+    });
+  };
   const run = (enabled: boolean) => {
     if (busy) return;
     setBusy(true);
@@ -76,7 +87,10 @@ export function AgentFullAccessControl({
           <TooltipContent>Full access</TooltipContent>
         </Tooltip>
       ) : null}
-      {state?.canSet === true ? (
+      {state !== undefined &&
+      (state.canSet ||
+        open ||
+        state.exceptions.some((rule) => rule.canAskFirst === true)) ? (
         <>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -105,20 +119,29 @@ export function AgentFullAccessControl({
             >
               <DialogHeader>
                 <DialogTitle>{name}'s Full access</DialogTitle>
-                <DialogDescription>
-                  {on
-                    ? `${name} acts in your Apps without asking you first.`
-                    : `${name} will act in your Apps and outside Fungi without asking you first.`}{" "}
-                  This also covers messages from people outside your Team, on
-                  Discord, your website and other channels. Publishing Apps,
-                  building them and other protected actions still ask. Only you
-                  can change this; an Agent never can.
-                </DialogDescription>
+                {state.canSet ? (
+                  <DialogDescription>
+                    {on
+                      ? `${name} acts in your Apps without asking you first.`
+                      : `${name} will act in your Apps and outside Fungi without asking you first.`}{" "}
+                    This also covers messages from people outside your Team, on
+                    Discord, your website and other channels. Publishing Apps,
+                    building them and other protected actions still ask. Only
+                    you can change this; an Agent never can.
+                  </DialogDescription>
+                ) : (
+                  <DialogDescription>
+                    Choose Ask first, and {name} asks again before it acts in
+                    that App.
+                  </DialogDescription>
+                )}
               </DialogHeader>
               {state.exceptions.length > 0 ? (
                 <section aria-label="Exceptions" className="grid gap-xs">
                   <h3 className="m-0 text-xs font-medium text-base-content/70">
-                    Rules for one App still apply
+                    {state.canSet
+                      ? "Rules for one App still apply"
+                      : "Rules for one App"}
                   </h3>
                   <ul className="m-0 grid list-none gap-0 p-0">
                     {state.exceptions.map((rule) => (
@@ -127,11 +150,27 @@ export function AgentFullAccessControl({
                         data-full-access-exception=""
                         className="flex h-8 items-center justify-between gap-2 text-sm"
                       >
-                        <span className="min-w-0 truncate">{rule.module}</span>
+                        <span className="min-w-0 truncate">
+                          {rule.name ?? rule.module}
+                        </span>
                         <span className="flex-none text-base-content/70">
                           {rule.enabled ? "Always allowed" : "Asks first"}
                           {rule.scope === "home" ? " (every Agent)" : ""}
                         </span>
+                        {rule.canAskFirst === true ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy}
+                            aria-label={`Ask first for ${rule.name ?? rule.module}`}
+                            onClick={() => {
+                              takeBack(rule);
+                            }}
+                          >
+                            Ask first
+                          </Button>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -147,20 +186,22 @@ export function AgentFullAccessControl({
                     setOpen(false);
                   }}
                 >
-                  Cancel
+                  {state.canSet ? "Cancel" : "Close"}
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={on ? "outline" : "destructive"}
-                  loading={busy}
-                  disabled={busy}
-                  onClick={() => {
-                    run(!on);
-                  }}
-                >
-                  {on ? "Turn off Full access" : "Turn on Full access"}
-                </Button>
+                {state.canSet ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={on ? "outline" : "destructive"}
+                    loading={busy}
+                    disabled={busy}
+                    onClick={() => {
+                      run(!on);
+                    }}
+                  >
+                    {on ? "Turn off Full access" : "Turn on Full access"}
+                  </Button>
+                ) : null}
               </DialogFooter>
             </DialogContent>
           </Dialog>

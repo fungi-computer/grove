@@ -214,6 +214,7 @@ export function InboxList({
   loading,
   failed,
   showEmptyState,
+  scope,
   pendingSelection,
   selectedAgentId,
   selectedSessionId,
@@ -232,6 +233,7 @@ export function InboxList({
   loading: boolean;
   failed: boolean;
   showEmptyState: boolean;
+  scope: "conversations" | "websites";
   pendingSelection: PendingSelection | null;
   selectedAgentId: string | null;
   selectedSessionId: string | null;
@@ -413,8 +415,16 @@ export function InboxList({
                   <EmptyState
                     variant="quiet"
                     headingLevel={3}
-                    title="No conversations"
-                    description="Conversations you start with Agents appear here."
+                    title={
+                      scope === "websites"
+                        ? "No website chats yet"
+                        : "No conversations"
+                    }
+                    description={
+                      scope === "websites"
+                        ? null
+                        : "Conversations you start with Agents appear here."
+                    }
                   />
                 )
               ) : row.kind === "unknown" ? (
