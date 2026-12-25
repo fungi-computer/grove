@@ -19,6 +19,8 @@ export function TeamNotices({ app }: { app: AppRoot | null }) {
   const [after, setAfter] = useState<string | null>(null);
   const notices = useQuery({
     queryKey: queryKeys.of(app, "team-inbox-notices", after),
+    // Notices come and go without an event of their own.
+    refetchInterval: 60_000,
     enabled:
       app !== null &&
       (app.capabilities.has(agentSessionRead) ||
@@ -74,13 +76,25 @@ export function TeamNotices({ app }: { app: AppRoot | null }) {
                     label={
                       notice.kind === "seller-closed"
                         ? "Seller closed"
-                        : "Installed App safety notice"
+                        : notice.kind === "push-waiting"
+                          ? "Push waiting"
+                          : notice.kind === "build-on-merge"
+                            ? notice.outcome === "waiting"
+                              ? "New version waiting"
+                              : "New version not installed"
+                            : "Installed App safety notice"
                     }
                   />
                   <p className="m-0 col-start-2 text-sm [overflow-wrap:anywhere]">
                     {notice.kind === "seller-closed"
                       ? `${notice.sellerName} closed. Your installation of ${notice.displayName} continues; no new purchases are available.`
-                      : `${notice.displayName} was removed. Fungi will disable it on your Team.`}
+                      : notice.kind === "push-waiting"
+                        ? `${notice.displayName} hasn't been able to take in a push to ${notice.repository} yet. The commits are safe in Git and Fungi keeps trying. Until then pages may be out of date, and workflows that start on this push wait and then start by themselves.`
+                        : notice.kind === "build-on-merge"
+                          ? notice.outcome === "waiting"
+                            ? `A new version of ${notice.displayName} was merged in ${notice.repository} by someone who may not install Apps. Open the project's settings in Bonsai to build and install it.`
+                            : `The version merged in ${notice.repository} was not installed. ${notice.displayName} keeps running as it was. ${notice.reason ?? "Open the project's settings in Bonsai to see why."}`
+                          : `${notice.displayName} was removed. Fungi will disable it on your Team.`}
                   </p>
                 </div>
               </DataRow>

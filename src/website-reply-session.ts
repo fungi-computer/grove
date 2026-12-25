@@ -8,6 +8,7 @@ import type {
   AbortCommand,
   BranchCommand,
   CancelCommand,
+  SendNowCommand,
   CancelResult,
   CompactCommand,
   ForkCommand,
@@ -30,7 +31,9 @@ export function createWebsiteReplySession(
   function command(
     input: PromptCommand | CompactCommand,
   ): Promise<ParakeetPromptResult>;
-  function command(input: CancelCommand): Promise<CancelResult>;
+  function command(
+    input: CancelCommand | SendNowCommand,
+  ): Promise<CancelResult>;
   function command(
     input: AbortCommand | BranchCommand | OperatorCommand | TitleCommand,
   ): Promise<undefined>;

@@ -1,5 +1,36 @@
 # @fungi.computer/grove
 
+## 0.45.0
+
+### Minor Changes
+
+- Changes since 0.44.0:
+
+  - fix(deps): update undici, the MCP server, Wrangler, semver and smol-toml
+  - feat(hub): build, check and install what is merged to main
+  - fix(hub): keep trying a push its App could not take in, and say so
+  - feat(agents): send a waiting message now
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.5.1
+  - @fungi.computer/agar@0.51.0
+  - @fungi.computer/knapsack@0.6.8
+  - @fungi.computer/maosaico@0.3.6
+  - @fungi.computer/parakeet@0.29.0
+  - @fungi.computer/session-wire@0.1.0
+  - @fungi.computer/shiitake@0.31.0
+  - @fungi.computer/shiitake-extensions@0.18.1
+  - @fungi.computer/caps@0.27.9
+  - @fungi.computer/approvals@0.7.1
+
 ## 0.44.0
 
 ### Minor Changes

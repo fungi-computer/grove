@@ -59,6 +59,7 @@ import type {
   CompactCommand,
   TitleCommand,
   PromptCommand,
+  SendNowCommand,
   SessionCommand,
   SessionFrame,
   SessionSnapshot,
@@ -326,15 +327,18 @@ type PreviewResult = Accepted | CancelResult | ForkedSession | undefined;
 
 /**
  * The preview has no owner: it takes no commands, and its waiting work has
- * always "already started", so a cancel gets the owner's typed too-late answer.
+ * always "already started", so a cancel or Send now gets the owner's
+ * typed too-late answer.
  */
 function previewCommand(input: AdmissionCommand): Promise<Accepted>;
-function previewCommand(input: CancelCommand): Promise<CancelResult>;
+function previewCommand(
+  input: CancelCommand | SendNowCommand,
+): Promise<CancelResult>;
 function previewCommand(input: UnrecordedCommand): Promise<undefined>;
 function previewCommand(input: ForkCommand): Promise<ForkedSession>;
 function previewCommand(input: SessionCommand): Promise<PreviewResult>;
 function previewCommand(input: SessionCommand): Promise<PreviewResult> {
-  return input.type === "cancel"
+  return input.type === "cancel" || input.type === "send_now"
     ? Promise.resolve({ status: "too_late", commandId: input.commandId })
     : unsupported();
 }
@@ -1475,7 +1479,9 @@ function previewSession(
   }
 
   function command(input: AdmissionCommand): Promise<Accepted>;
-  function command(input: CancelCommand): Promise<CancelResult>;
+  function command(
+    input: CancelCommand | SendNowCommand,
+  ): Promise<CancelResult>;
   function command(input: UnrecordedCommand): Promise<undefined>;
   function command(input: ForkCommand): Promise<ForkedSession>;
   function command(input: SessionCommand): Promise<PreviewResult>;
