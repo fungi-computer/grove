@@ -44,6 +44,10 @@ export function GoalAndPlan() {
     const answers: unknown[] = [];
     const view = (original: ApprovalView): ApprovalView => ({
       ...original,
+      inputJson: (original.inputJson ?? "").replaceAll(
+        "my-site",
+        "journey-1798010561448-bfc1e43d-site",
+      ),
       record: {
         ...original.record,
         requester: {
@@ -63,7 +67,7 @@ export function GoalAndPlan() {
           fields: [
             { label: "Site", value: "journey-1798010561448-bfc1e43d-site" },
             { label: "Visibility", value: "public" },
-            { label: "Files", value: "12 files, 4 KB" },
+            { label: "Files", value: "1 file, 4 KB" },
           ],
         },
       },

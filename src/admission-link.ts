@@ -2,6 +2,11 @@ import { failureNotice } from "@fungi.computer/agar/notices";
 import type { AppRoot } from "@fungi.computer/agar";
 
 /** Billing intent leaves the App through its host, which owns the current Team. */
+export const billingAction = { id: "billing", label: "Open Billing" };
+/** What a chat used so far, with {@link billingAction} beside it. */
+export const usageNotice = "grove-chat-usage";
+
+/** Open the host's billing; the desktop says so when it cannot. */
 export function openBilling(
   ui: Pick<AppRoot["ui"], "openTeamBilling" | "notify">,
 ): void {

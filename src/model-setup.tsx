@@ -17,7 +17,7 @@ export function ModelSetup({
   const open = async () => {
     setOpening(true);
     try {
-      await openModelSetup(connection.ui);
+      await openModelSetup(connection);
     } catch (cause: unknown) {
       console.error("Grove model setup notice failed", cause);
     } finally {
@@ -40,7 +40,7 @@ export function ModelSetup({
         ...(navigation
           ? [
               {
-                label: "Agents and conversations",
+                label: "Chats",
                 icon: <PanelLeftOpen />,
                 onSelect: navigation.onOpen,
               },

@@ -21,27 +21,31 @@ that an agent built by calling your other Apps.
 
 ## Quick start
 
-Grove runs on [Oyster](https://github.com/fungi-computer/oyster), the open App
-host that runs on your own Cloudflare account. On a deployed Oyster (see the
-[Oyster quick start](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
+Grove is one of the starter Apps of
+[Oyster](https://github.com/fungi-computer/oyster), the open-source App host you
+run yourself. To try it on your own machine you need Node 24.2 or newer and Git:
+
+```sh
+npx @fungi.computer/oyster try
+```
+
+Open the sign-in link it prints. The desktop opens first; Grove appears in the
+launcher once it has built. Agents answer once you add a model key:
+**Settings**, then **Model keys**.
+
+On an Oyster deployed to your Cloudflare account (see
+[Deploy to Cloudflare](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
 
 ```sh
 export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
 export OYSTER_OWNER_KEY=<your owner key>
-npx oyster install-apps
+npx @fungi.computer/oyster install-apps
 ```
 
-Sign in at `$OYSTER_URL/login` with the owner key and open Grove from the
-Tourtois desktop. To look around first, run Grove's real inbox with sample
-conversations from a Fungi monorepo checkout with dependencies installed:
-
-```sh
-pnpm workbench:prepare
-pnpm exec ladle serve --port 61983
-```
-
-Then open <http://localhost:61983/?story=grove--inbox&mode=preview&theme=light>.
-This is sample data, not a live agent.
+It builds the starter Apps (Tourtois, Bonsai, Shed, Inkcap, Trellis, Prints,
+Grove and Settings), shows the permissions they ask for and installs them when
+you confirm. Sign in at `$OYSTER_URL/login` with the owner key and open Grove
+from the launcher.
 
 <details>
 <summary>See Grove at phone width</summary>
@@ -64,24 +68,13 @@ retry a failed turn. Tool calls show their scripts, timing and results inline.
 
 ### Use a narrow window
 
-Open **Agents and conversations** to see the agent rail and inbox in one sheet.
-On a wider screen, collapse either rail or drag the inbox to resize it.
+Open **Chats** to see the Agent list and inbox in one sheet. On a wider screen,
+collapse either sidebar or drag the inbox to resize it.
 
 ### Make it your own
 
 [Fork Grove on your Oyster](#change-it), edit it and build your commit in
 Bonsai. Install it at a new id to keep the original alongside your version.
-
-<details>
-<summary>See the inbox at phone width</summary>
-
-![Grove's current inbox at 390 pixels wide](docs/media/readme-inbox-390.png)
-
-</details>
-
-<!-- Capture: 2026-11-17, source 18c3145d6874aaf873cecb863c150da1b6e64ca0.
-Ladle grove--inbox, light theme, 1280x720 and 390x844. Real Grove UI with
-local fixture conversations, captured with Playwright. No first-run screen. -->
 
 ## Where next
 
@@ -93,22 +86,22 @@ has the details.
 ### Grove on Oyster
 
 Grove is one of the starter Apps of
-[Oyster](https://github.com/fungi-computer/oyster), the open App host that runs
-on your own Cloudflare account. On Oyster, agents run on Workers AI, and every
-App you install becomes a tool they can call as code, for example Bonsai's
-`repos.list`.
+[Oyster](https://github.com/fungi-computer/oyster), the open-source App host you
+run yourself. A deployed Oyster can run agents on Workers AI; a local trial
+needs a model key. Every App you install becomes a tool they can call as code,
+for example Bonsai's `repos.list`.
 
 ## What you can do
 
 - Create an agent with **New Agent**, then start a conversation with it.
 - Read every conversation in one inbox, grouped as **Needs you**, **Working**,
-  **Finished** and **Unavailable**. The agent rail counts what needs you.
+  **Finished** and **Unavailable**. The Agent list counts what needs you.
 - Filter the inbox to one agent by clicking its face.
 - Send a follow-up while the agent works (**Queue**), stop it (**Cancel**),
   retry a failed turn, or fork a conversation from any message.
 - Watch each tool call inline, with its script, timing and result.
-- Collapse the agent rail and the inbox, or drag the inbox wider. In a phone or
-  a narrow window, **Agents and conversations** opens both as one sheet.
+- Collapse the Agent list and the inbox, or drag the inbox wider. In a phone or
+  a narrow window, **Chats** opens both as one sheet.
 
 ## Get it
 
@@ -119,7 +112,7 @@ run:
 ```sh
 export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
 export OYSTER_OWNER_KEY=<your owner key>
-npx oyster install-apps
+npx @fungi.computer/oyster install-apps
 ```
 
 The installer clones this repository and the six others, seeds each on your
@@ -148,30 +141,32 @@ the running Grove, or at a new id to keep both.
 
 To work from GitHub instead, fork this repository and point the installer at
 your forks with `--repositories <base URL>` and `--ref <branch or tag>`. The
-installer reads all seven starter Apps from that base, so fork them under one
-account.
+installer reads every starter App from that base, so fork them all under one
+account. The Settings App's repository is called `terrarium`.
 
 ## Agent tools
 
 Agents and scripts call Grove through Oyster's MCP endpoint, or at
 `POST $OYSTER_URL/apps/grove/methods/<name>` with a key; see
-[Git, keys and MCP](https://github.com/fungi-computer/oyster#git-keys-and-mcp).
+[Git, keys and MCP](https://github.com/fungi-computer/oyster#connect-your-agents).
 
-| Method                                | What it does                                                                                                  |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `listInbox`                           | Reads a page of your inbox.                                                                                   |
-| `listSessions({agentId})`             | Lists one agent's conversations.                                                                              |
-| `openInboxItem`                       | Marks a conversation as seen and returns it.                                                                  |
-| `sendMessage({..., requestId, text})` | Sends a follow-up into an existing conversation without interrupting it, up to ten a minute per conversation. |
+| Method                                | What it does                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| `listInbox`                           | Reads a page of your inbox.                                              |
+| `listSessions({agentId})`             | Lists one agent's conversations.                                         |
+| `openInboxItem`                       | Marks a conversation as seen and returns it.                             |
+| `sendMessage({..., requestId, text})` | Sends a follow-up into an existing conversation without interrupting it. |
 
 `sendMessage` requires a non-empty `requestId` of at most 256 UTF-8 bytes. Mint
 it once per user intent and retain it with the unchanged message. Reuse that
 same input when retrying an UNKNOWN outcome (for example, a lost response); do
 not mint a fresh ID inside the retry. A new user intent needs a new ID.
 
-This is a breaking API change: callers that omitted `requestId` must supply it.
-Grove forwards it unchanged through `AGENTS.send`; neither the bridge nor the
-standalone host generates a replacement.
+A host may limit how often you send; a refused send returns
+`send_budget_exceeded` with `retryAfterMs`.
+
+Grove forwards `requestId` unchanged through `AGENTS.send`; neither the bridge
+nor the standalone host generates a replacement.
 
 Grove also puts its inbox on the Tourtois desktop, so you see what needs you
 without opening the App.

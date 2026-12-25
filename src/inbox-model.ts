@@ -43,6 +43,8 @@ export type InboxRow = InboxSession & {
   unseen: boolean;
   /** No run has settled yet; this Session is ready for its first message. */
   ready: boolean;
+  /** The open view saw the turn end; the owner has not reported it yet. */
+  settling: boolean;
   tier: InboxTier;
   shelf: InboxShelf;
 };
@@ -116,119 +118,83 @@ export const inboxShelves = [
   "Other",
 ] as const;
 
-/** A row's held placement is separate from its live status and unread bead. */
+/** Where a row stands in the list: its heading, then newest first. */
 export type InboxPlacement = Readonly<{
   key: string;
   shelf: (typeof inboxShelves)[number];
-  attention: string | null;
+  /** When the conversation last settled, or began if it never has. */
+  at: number;
+  /** Placed before the owner said when the turn ended; that report refiles it. */
+  settling: boolean;
 }>;
 
 function inboxListShelf(row: InboxRow): InboxPlacement["shelf"] {
   if (row.tier === "running") return "Working";
-  if (row.shelf === "active") return "Needs you";
+  // A failed conversation needs the member, seen or not.
+  if (row.shelf === "active" || row.state === "errored") return "Needs you";
   if (row.state === "unknown") return "Other";
   return row.ready ? "Ready" : "Finished";
 }
 
-function placement(row: InboxRow): InboxPlacement {
+/** A row's place by its own facts. A turn that ended just now is the newest. */
+function placeOf(row: InboxRow): InboxPlacement {
   return {
     key: sessionKey(row.agentId, row.sessionId),
     shelf: inboxListShelf(row),
-    attention:
-      row.tier === "needs_you" || row.tier === "errored_unseen"
-        ? `${row.tier}:${String(row.settledAt ?? row.createdAt)}`
-        : null,
+    at: row.settling
+      ? Number.POSITIVE_INFINITY
+      : (row.settledAt ?? row.createdAt),
+    settling: row.settling,
   };
 }
 
 /**
- * Preserve scan order between explicit reorder points. Only a new row or a
- * foreign Session gaining attention lifts; the open Session reserves its slot.
- * Any row whose work ended leaves "Working".
- * Hands-on holds retain the last attention facts so deferred moves are not lost.
+ * The open conversation keeps its place while its turns come and go, so the
+ * list stays still while the member chats. It moves once its heading is wrong,
+ * and takes its real time once the owner reports the end it was placed for.
+ */
+function keepsPlace(row: InboxRow, held: InboxPlacement): boolean {
+  if (row.tier === "running") return true;
+  if (row.tier === "needs_you") return held.shelf !== "Working";
+  return held.shelf === inboxListShelf(row) && (!held.settling || row.settling);
+}
+
+/**
+ * Order the list by facts alone: heading, newest first, then identity. A row
+ * therefore changes place only when its own conversation changes; opening one,
+ * or coming back to the list, moves nothing else. `held` (a pointer, finger or
+ * keyboard in the list) keeps every place until the member lets go.
  */
 export function orderInbox(
   previous: readonly InboxPlacement[] | null,
   rows: readonly InboxRow[],
-  context: Readonly<{
-    openKey: string | null;
-    reorder: boolean;
-    held: boolean;
-  }>,
+  context: Readonly<{ openKey: string | null; held: boolean }>,
 ): readonly InboxPlacement[] {
-  const live = new Map(
-    rows.map((row) => [sessionKey(row.agentId, row.sessionId), row]),
-  );
   // An empty list has no slots to keep steady under the pointer, so its first
   // rows (for instance after a failed read is retried) always appear.
   if (previous !== null && previous.length > 0 && context.held) return previous;
-  const ranked = [...rows].sort(
-    (a, b) =>
-      (b.settledAt ?? b.createdAt) - (a.settledAt ?? a.createdAt) ||
-      a.agentId.localeCompare(b.agentId) ||
-      a.sessionId.localeCompare(b.sessionId),
-  );
-  // A steady place may be out of order, but "Working" would be untrue.
-  const settled = (entry: InboxPlacement): boolean =>
-    entry.shelf === "Working" && live.get(entry.key)?.tier !== "running";
-  const prior = new Map(previous?.map((entry) => [entry.key, entry]));
-  const lifted = ranked.map(placement).filter((entry) => {
-    const old = prior.get(entry.key);
-    return (
-      old === undefined ||
-      settled(old) ||
-      (entry.key !== context.openKey &&
-        entry.attention !== null &&
-        entry.attention !== old.attention)
+  const open = previous?.find((entry) => entry.key === context.openKey);
+  const next = rows
+    .map((row): InboxPlacement => {
+      const place = placeOf(row);
+      return open?.key === place.key && keepsPlace(row, open) ? open : place;
+    })
+    .sort(
+      (a, b) =>
+        inboxShelves.indexOf(a.shelf) - inboxShelves.indexOf(b.shelf) ||
+        b.at - a.at ||
+        a.key.localeCompare(b.key),
     );
-  });
-  const liftedKeys = new Set(lifted.map((entry) => entry.key));
-  const open = prior.get(context.openKey ?? "");
-  const pinned = open === undefined || settled(open) ? undefined : open;
-  const pinIndex =
-    pinned === undefined
-      ? -1
-      : (previous ?? [])
-          .filter((entry) => entry.shelf === pinned.shelf)
-          .findIndex((entry) => entry.key === pinned.key);
-  const next = inboxShelves.flatMap((shelf) => {
-    let entries: InboxPlacement[];
-    if (previous === null || context.reorder) {
-      entries = ranked.map(placement).filter((entry) => entry.shelf === shelf);
-    } else {
-      entries = [
-        ...lifted.filter((entry) => entry.shelf === shelf),
-        ...previous
-          .filter(
-            (entry) => entry.shelf === shelf && !liftedKeys.has(entry.key),
-          )
-          .flatMap((entry) => {
-            const row = live.get(entry.key);
-            return row === undefined
-              ? []
-              : [{ ...entry, attention: placement(row).attention }];
-          }),
-      ];
-    }
-    const pinnedRow = pinned === undefined ? undefined : live.get(pinned.key);
-    if (pinned !== undefined && pinnedRow !== undefined) {
-      entries = entries.filter((entry) => entry.key !== pinned.key);
-      if (pinned.shelf === shelf)
-        entries.splice(Math.min(pinIndex, entries.length), 0, {
-          ...pinned,
-          attention: placement(pinnedRow).attention,
-        });
-    }
-    return entries;
-  });
-  return previous !== null &&
-    next.length === previous.length &&
-    next.every(
-      (entry, i) =>
-        entry.key === previous[i]?.key &&
-        entry.shelf === previous[i]?.shelf &&
-        entry.attention === previous[i]?.attention,
-    )
+  return previous?.length === next.length &&
+    next.every((entry, i) => {
+      const old = previous.at(i);
+      return (
+        entry.key === old?.key &&
+        entry.shelf === old.shelf &&
+        entry.at === old.at &&
+        entry.settling === old.settling
+      );
+    })
     ? previous
     : next;
 }
@@ -318,11 +284,19 @@ export function buildInboxSessionView(
     const ready = live
       ? live.kind === "idle" && state !== "unknown"
       : state === "done" && session.settledAt === undefined;
+    // A turn that ended has a settlement; until the owner reports it, the row's
+    // times are those of an earlier moment.
+    const settling =
+      live !== undefined &&
+      !ready &&
+      (state === "done" || state === "errored") &&
+      (session.state === "running" || session.settledAt === undefined);
     const tier = tierOf(state, unseen);
     rows.push({
       ...session,
       state,
       ready,
+      settling,
       unseen,
       tier,
       shelf: tier === "recent" ? "settled" : "active",

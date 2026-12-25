@@ -20,6 +20,10 @@ import {
 import { UndoAction } from "@fungi.computer/caps/components/undo-action";
 import { Ellipsis, Trash2 } from "lucide-react";
 import { ActionRow } from "@fungi.computer/caps/components/action-row";
+import {
+  reorderKeyAttribute,
+  useListMotion,
+} from "@fungi.computer/caps/lib/reorder-motion";
 import { DataListHeading } from "@fungi.computer/caps/components/data-list";
 import { ReloadChat } from "./conversation-failure.js";
 import { RowsSkeleton } from "./pane-loading.js";
@@ -139,6 +143,19 @@ type Row =
   | { kind: "unknown"; key: string; count: number }
   | { kind: "hint"; key: string; loading: boolean };
 
+const websiteKey = (row: WebsiteInboxRow) =>
+  `website:${row.bindingId}:${row.conversation.sessionId}`;
+
+/** Fresh facts in the places the rows already have; new rows wait their turn. */
+function inHeldOrder(
+  places: readonly WebsiteInboxRow[],
+  rows: readonly WebsiteInboxRow[],
+): readonly WebsiteInboxRow[] {
+  if (places.length === 0) return rows;
+  const live = new Map(rows.map((row) => [websiteKey(row), row]));
+  return places.flatMap((place) => live.get(websiteKey(place)) ?? []);
+}
+
 function flatten(
   view: InboxView,
   placements: readonly InboxPlacement[],
@@ -155,9 +172,7 @@ function flatten(
   for (const title of inboxShelves) {
     const sessions = placements.flatMap((entry) => {
       const row = byKey.get(entry.key);
-      // A failed conversation needs the member, so it never sits in Ready.
-      const shelf = row?.state === "errored" ? "Needs you" : entry.shelf;
-      return row === undefined || shelf !== title ? [] : [row];
+      return row === undefined || entry.shelf !== title ? [] : [row];
     });
     if (sessions.length === 0) continue;
     rows.push({
@@ -195,7 +210,7 @@ function flatten(
     for (const website of websites)
       rows.push({
         kind: "website",
-        key: `website:${website.bindingId}:${website.conversation.sessionId}`,
+        key: websiteKey(website),
         website,
       });
   }
@@ -254,56 +269,25 @@ export function InboxList({
   const [pointerInside, setPointerInside] = useState(false);
   const [focusInside, setFocusInside] = useState(false);
   const held = pointerInside || focusInside;
-  const [reopened, setReopened] = useState(0);
-  const [previous, setPrevious] = useState<{
-    placements: readonly InboxPlacement[] | null;
-    openKey: string | null;
-    reopened: number;
-  }>({ placements: null, openKey, reopened });
+  const [previous, setPrevious] = useState<readonly InboxPlacement[] | null>(
+    null,
+  );
   const placements = useMemo(
-    () =>
-      orderInbox(previous.placements, [...view.active, ...view.settled], {
-        // A newly opened row takes its shelf from the Session baseline. Its
-        // slot stays pinned only after that opening reorder has completed.
-        openKey: previous.openKey === openKey ? openKey : null,
-        held,
-        reorder: previous.openKey !== openKey || previous.reopened !== reopened,
-      }),
-    [previous, view, openKey, held, reopened],
+    () => orderInbox(previous, listedInboxRows(view), { openKey, held }),
+    [previous, view, openKey, held],
   );
   useEffect(() => {
-    if (
-      !held &&
-      (previous.placements !== placements ||
-        previous.openKey !== openKey ||
-        previous.reopened !== reopened)
-    )
-      setPrevious({ placements, openKey, reopened });
-  }, [held, previous, placements, openKey, reopened]);
+    setPrevious(placements);
+  }, [placements]);
+  // Website chats keep their places under the pointer too.
+  const heldWebsites = useRef(websites);
+  const websiteRows = useMemo(
+    () => (held ? inHeldOrder(heldWebsites.current, websites) : websites),
+    [held, websites],
+  );
   useEffect(() => {
-    const element = viewport.current;
-    if (element === null) return;
-    let visible = element.clientWidth > 0 && element.clientHeight > 0;
-    const observer =
-      "ResizeObserver" in globalThis
-        ? new ResizeObserver(([entry]) => {
-            const next =
-              entry.contentRect.width > 0 && entry.contentRect.height > 0;
-            if (next && !visible) setReopened((value) => value + 1);
-            visible = next;
-          })
-        : undefined;
-    observer?.observe(element);
-    const onVisible = () => {
-      if (document.visibilityState === "visible")
-        setReopened((value) => value + 1);
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      observer?.disconnect();
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-  }, [viewport]);
+    heldWebsites.current = websiteRows;
+  }, [websiteRows]);
   // Refresh status describes the transport, not missing rows. Once this list
   // has an owner result (even empty), keep that presentation during refreshes.
   const [loaded, setLoaded] = useState(false);
@@ -312,12 +296,12 @@ export function InboxList({
       flatten(
         view,
         placements,
-        websites,
+        websiteRows,
         loading && !loaded,
         failed,
         showEmptyState,
       ),
-    [view, placements, websites, loading, loaded, failed, showEmptyState],
+    [view, placements, websiteRows, loading, loaded, failed, showEmptyState],
   );
   useEffect(() => {
     if ((!loading && !failed) || rows.some((row) => row.kind !== "hint"))
@@ -346,13 +330,20 @@ export function InboxList({
     overscan: 5,
     useFlushSync: false,
   });
-  // Shelf changes place rows directly. A cross-shelf FLIP passes row text
-  // through its neighbours and headings, even when the logical slots are unique.
+  const canvas = useRef<HTMLDivElement>(null);
+  const order = useMemo(() => rows.map((row) => row.key), [rows]);
+  // Neighbours slide; a row that would cross them fades in at its new place.
+  const settleMotion = useListMotion(canvas, order, {
+    crossing: "fade",
+    height: "still",
+  });
   return (
     <div
       className="inbox-list px-1 pb-1"
       onPointerEnter={() => {
         setPointerInside(true);
+        // A slide still running ends before the pointer can aim at a row.
+        settleMotion();
       }}
       onPointerLeave={() => {
         setPointerInside(false);
@@ -366,6 +357,7 @@ export function InboxList({
       }}
     >
       <div
+        ref={canvas}
         style={{
           height: virtualizer.getTotalSize(),
           position: "relative",
@@ -383,6 +375,7 @@ export function InboxList({
             <div
               key={item.key}
               data-index={item.index}
+              {...{ [reorderKeyAttribute]: row.key }}
               ref={virtualizer.measureElement}
               data-inbox-shelf={
                 row.kind === "session"
@@ -394,10 +387,10 @@ export function InboxList({
               className={row.kind === "heading" ? "inbox-shelf" : "inbox-item"}
               style={{
                 position: "absolute",
-                top: 0,
+                // `top`, not a transform: list motion animates that.
+                top: item.start,
                 left: 0,
                 width: "100%",
-                transform: `translateY(${String(item.start)}px)`,
                 // Every heading carries its 4px lead, the first in place of
                 // the list's top padding, so a heading keeps one measured
                 // height when a shelf above it appears or leaves.
@@ -580,13 +573,16 @@ function SessionRow({
     </span>
   );
   return (
-    <div className="inbox-session group flex min-w-0 items-center">
+    // The highlight is the whole line's, so it runs on behind the bin.
+    <div
+      className={`inbox-session group flex min-w-0 items-center rounded-field${selected ? " is-selected bg-base-300" : ""}`}
+    >
       <ActionRow
         aria-current={selected ? "page" : undefined}
         aria-label={`${session.title || "New conversation"} — ${agentLabel(agent)}${attention ? " — Finished since your last visit" : ""}${awaitingApproval ? " — Waiting for your approval" : ""}${session.ready ? " — Ready" : inPlay || errored || unknown ? ` — ${inboxStatusCopy[session.state]}` : ""}`}
         aria-busy={pending || undefined}
         appearance="plain"
-        className={`inbox-row min-w-0 flex-1${selected ? " is-selected bg-base-300" : ""}`}
+        className={`inbox-row min-w-0 flex-1${selected ? " bg-transparent" : ""}`}
         data-attention={attention ? "true" : "false"}
         data-pending={pending ? "true" : "false"}
         data-session-id={session.sessionId}

@@ -19,56 +19,89 @@ export function createApprovalsFixture(
       ];
   const fork = publication === "fork";
   const records = rows.map(
-    ([agentId, displayName, site, source], index): ApprovalView => ({
-      record: {
-        recordId: String(index + 1).repeat(64),
-        requester: {
-          principalId: agentId,
-          agentId,
-          sessionId: publication ? "gardener-1" : `channel-${agentId}`,
-          displayName,
-        },
-        module: "git.team.apps",
-        operation: fork ? "apps.fork" : "sites.publish",
-        access: "write",
-        description: {
-          title: fork ? "Fork an App" : `Publish ${site}`,
-          source: publication
-            ? { kind: "session" }
-            : { kind: "channel", provider: source },
-          subject: {
-            origin: "host",
+    ([agentId, displayName, site, source], index): ApprovalView => {
+      const inputJson = JSON.stringify(
+        fork
+          ? {
+              kind: "app",
+              input: {
+                authority: { kind: "agent" },
+                action: "fork",
+                requestId: "fork-field-notes",
+                platformAppId: "app_field_notes",
+              },
+            }
+          : {
+              kind: "site",
+              input: {
+                requestId: `publish-${site}`,
+                name: site,
+                intentDigest: `sha256:${"b".repeat(64)}`,
+                visibility: "public",
+                bundle: {
+                  kind: "static",
+                  files: [
+                    {
+                      path: "index.html",
+                      digest: `sha256:${"c".repeat(64)}`,
+                      byteLength: 4096,
+                    },
+                  ],
+                },
+              },
+            },
+      );
+      return {
+        record: {
+          recordId: String(index + 1).repeat(64),
+          requester: {
+            principalId: agentId,
+            agentId,
+            sessionId: publication ? "gardener-1" : `channel-${agentId}`,
             displayName,
-            operationLabel: fork ? "Fork an App" : `Publish ${site}`,
           },
-          fields: fork
-            ? [{ label: "App", value: "Field notes" }]
-            : [
-                { label: "Site", value: site },
-                { label: "Visibility", value: "public" },
-                { label: "Files", value: "12 files, 4 KB" },
-              ],
-          summary: fork
-            ? "Creates a Team-owned App fork and repository."
-            : "Publishes the captured Site as public. Anyone with its URL can view it.",
-          inputBytes: 2,
-          inputSha256: "a".repeat(64),
+          module: "git.team.apps",
+          operation: fork ? "apps.fork" : "sites.publish",
+          access: "write",
+          description: {
+            title: fork ? "Fork an App" : `Publish ${site}`,
+            source: publication
+              ? { kind: "session" }
+              : { kind: "channel", provider: source },
+            subject: {
+              origin: "host",
+              displayName,
+              operationLabel: fork ? "Fork an App" : `Publish ${site}`,
+            },
+            fields: fork
+              ? [{ label: "App", value: "Field notes" }]
+              : [
+                  { label: "Site", value: site },
+                  { label: "Visibility", value: "public" },
+                  { label: "Files", value: "1 file, 4 KB" },
+                ],
+            summary: fork
+              ? "Creates a Team-owned App fork and repository."
+              : "Publishes the captured Site as public. Anyone with its URL can view it.",
+            inputBytes: new TextEncoder().encode(inputJson).byteLength,
+            inputSha256: "a".repeat(64),
+          },
+          authorityFence: "fixture",
+          reversibility: fork ? "reversible" : "irreversible-external",
+          state: "pending",
+          by: null,
+          reason: null,
+          requestedAt: now - (index + 1) * 120_000,
+          expiresAt: now + 86_400_000,
+          updatedAt: now,
+          revision: 1,
         },
-        authorityFence: "fixture",
-        reversibility: fork ? "reversible" : "irreversible-external",
-        state: "pending",
-        by: null,
-        reason: null,
-        requestedAt: now - (index + 1) * 120_000,
-        expiresAt: now + 86_400_000,
-        updatedAt: now,
-        revision: 1,
-      },
-      inputJson: "{}",
-      canAnswer: true,
-      canSetAutoApprove: true,
-      fingerprint: String(index + 1).repeat(64),
-    }),
+        inputJson,
+        canAnswer: true,
+        canSetAutoApprove: true,
+        fingerprint: String(index + 1).repeat(64),
+      };
+    },
   );
   const standingPermissionCalls: unknown[] = [];
   const standingPermissionListeners = new Set<() => void>();

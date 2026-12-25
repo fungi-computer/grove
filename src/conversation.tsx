@@ -204,6 +204,8 @@ export function Conversation({
             onForked={onForked}
             onEffectiveModel={onEffectiveModel}
             onModels={setOffered}
+            // Only the Hub leaves its models unsaid, and only it has Billing.
+            billing={models === "unknown"}
             readModels={renderConversation === undefined}
           />
         </Suspense>

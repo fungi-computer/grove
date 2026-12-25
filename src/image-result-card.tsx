@@ -1,12 +1,11 @@
 import { failureMessage } from "@fungi.computer/agar/errors";
-import * as Schema from "effect/Schema";
-import * as Option from "effect/Option";
 import { Button } from "@fungi.computer/caps/components/button";
 import type { AppRoot, CapabilityDirectory } from "@fungi.computer/agar";
 import { openApp } from "@fungi.computer/agar/apps";
 import type { ParakeetToolItem } from "@fungi.computer/parakeet";
 import { useState } from "react";
 import { showConversationToast } from "./conversation-toast.js";
+import { returnedValues } from "./returned-values.js";
 import { z } from "zod";
 
 /**
@@ -23,60 +22,17 @@ const printsImageSchema = z.object({
   format: z.enum(["png", "jpeg", "gif", "webp"]),
 });
 type PrintsPanel = z.output<typeof printsImageSchema>;
-const jsonValue = z.json();
-type JsonValue = z.output<typeof jsonValue>;
-/** A returned value's children: an array's items or an object's values. */
-const jsonChildren = z
-  .array(jsonValue)
-  .or(
-    z
-      .record(z.string(), jsonValue)
-      .transform((record) => Object.values(record)),
-  );
-
 /**
- * Every `generateImage` result an execute returned, in order: one result, the
- * recipe's array, or an Agent's own wrapper such as
- * `{ panels: [{ panel, result }] }`. Refusals and other values are skipped;
- * the walk stops three levels down.
+ * The Prints panels a finished `execute` returned: at most 8, the image
+ * collector's per-execute limit.
  */
-function printsPanelsIn(value: JsonValue, depth: number): PrintsPanel[] {
-  const panel = printsImageSchema.safeParse(value);
-  if (panel.success) return [panel.data];
-  if (depth >= 3) return [];
-  const children = jsonChildren.safeParse(value);
-  return children.success
-    ? children.data.flatMap((child) => printsPanelsIn(child, depth + 1))
-    : [];
-}
-
-/** At most 8 panels, the image collector's per-execute limit. */
-const printsPanelsSchema = jsonValue
-  .transform((value) => printsPanelsIn(value, 0))
-  .pipe(z.array(printsImageSchema).min(1).max(8));
-
 function printsPanels(item: ParakeetToolItem): PrintsPanel[] | undefined {
-  if (
-    item.name !== "execute" ||
-    item.status !== "completed" ||
-    item.result === undefined
-  )
-    return undefined;
   // The text part leads; images an `images.view` in the same execute call
   // pushed follow it as image parts, which Parakeet renders inline.
-  const content = item.result.content;
-  const head = content.at(0);
-  if (
-    head?.type !== "text" ||
-    content.slice(1).some((part) => part.type !== "image")
-  )
+  if (item.result?.content.slice(1).some((part) => part.type !== "image"))
     return undefined;
-  const value = Schema.decodeUnknownOption(
-    Schema.fromJsonString(Schema.Unknown),
-  )(head.text);
-  if (Option.isNone(value)) return undefined;
-  const result = printsPanelsSchema.safeParse(value.value);
-  return result.success ? result.data : undefined;
+  const panels = returnedValues(item, printsImageSchema);
+  return panels.length > 0 && panels.length <= 8 ? panels : undefined;
 }
 
 /** Whether the card shows this tool result's picture, so the tool body must not repeat it. */
@@ -179,11 +135,12 @@ function PrintsResultAction({
       <Button
         variant="outline"
         size="sm"
-        disabled={pending}
         onClick={() => void open()}
         type="button"
+        loading={pending}
+        loadingLabel="Opening Prints…"
       >
-        {pending ? "Opening Prints…" : "Open in Prints"}
+        Open in Prints
       </Button>
     </div>
   );

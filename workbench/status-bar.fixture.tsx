@@ -69,7 +69,10 @@ export function useWorkbenchStatusBar() {
     channel.center.snapshot,
   );
   const bar =
-    items.length === 0 ? null : (
+    items.length === 0 ? (
+      // The desktop's window holds this place while its App opens, too.
+      <AppStatusBar aria-hidden />
+    ) : (
       <AppStatusBar aria-label="Grove status">
         {items.map((item) => (
           <AppStatusControl

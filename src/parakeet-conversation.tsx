@@ -46,6 +46,7 @@ import {
   ImageResultCard,
 } from "./image-result-card.js";
 import { ApprovalOwners } from "./approval-owners.js";
+import { PageCards } from "./page-card.js";
 import { GameShareCard, gameShareDisplayText } from "./game-share-card.js";
 import "@fungi.computer/stipe/fonts-mono.css";
 import {
@@ -275,15 +276,28 @@ function ComposeDraft({
 
 /**
  * What the host knows, so the conversation can speak plainly before a run
- * fails. `unknown` is a host that does not say (the Hub publishes setup facts
- * for other needs): no fix is offered for a fact nobody holds, so no button
- * that opens nothing.
+ * fails. `unknown` is a host that can't say (the Hub, which can't tell whether
+ * credit will cover a message): the chat then claims nothing up front, and
+ * offers to connect a model once a message was refused.
  */
 export function hostFactsFor(
   models: SetupState | undefined,
-  ui: Pick<AppRoot["ui"], "openSetup" | "openTeamBilling" | "notify"> | null,
+  host: Readonly<{
+    ui: Pick<AppRoot["ui"], "openSetup" | "openTeamBilling" | "notify">;
+    context: AppRoot["context"];
+  }> | null,
 ) {
+  const ui = host?.ui ?? null;
+  const connectModel =
+    host === null
+      ? undefined
+      : () =>
+          openModelSetup(host).catch((cause: unknown) => {
+            console.error("Grove model setup notice failed", cause);
+            return false;
+          });
   return {
+    connectModel,
     addCredit:
       ui === null
         ? undefined
@@ -298,10 +312,7 @@ export function hostFactsFor(
             fix: {
               label: connectModelLabel,
               onSelect: () => {
-                if (ui)
-                  void openModelSetup(ui).catch((cause: unknown) => {
-                    console.error("Grove model setup notice failed", cause);
-                  });
+                void connectModel?.();
               },
             },
           },
@@ -369,7 +380,7 @@ export function ParakeetConversation({
   // What the host knows, so the conversation can speak plainly before a run fails.
   const hostFacts = useMemo(
     () => ({
-      ...hostFactsFor(models, ui),
+      ...hostFactsFor(models, connection),
       model: effectiveModel,
       models: offeredModels,
       chooseModel:
@@ -384,7 +395,7 @@ export function ParakeetConversation({
                 throw cause;
               }),
     }),
-    [models, ui, effectiveModel, offeredModels, chooseModel],
+    [models, connection, ui, effectiveModel, offeredModels, chooseModel],
   );
   const onLink = useCallback(
     (href: string) => openAdmissionLink(ui, href),
@@ -396,6 +407,7 @@ export function ParakeetConversation({
         <>
           <FileResultAction item={item} ui={ui} />
           <ImageResultCard item={item} capabilities={capabilities} ui={ui} />
+          <PageCards item={item} capabilities={capabilities} ui={ui} />
         </>
       ) : null;
     },

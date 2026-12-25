@@ -64,6 +64,7 @@ const sendOutput = z.union([
   appSendBudgetRefusalSchema,
 ]);
 export const appBackend = defineAppBackend<GroveMethodContext>({
+  app: "grove",
   gills: [inboxGill],
   methods: {
     listSessions: defineAppMethod({

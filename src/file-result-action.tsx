@@ -1,4 +1,7 @@
-import { failureMessage } from "@fungi.computer/agar/errors";
+import {
+  FILE_HANDOFF_NOTICE_KEY,
+  failureNotice,
+} from "@fungi.computer/agar/notices";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
 import { Button } from "@fungi.computer/caps/components/button";
@@ -6,7 +9,7 @@ import type { AppRoot } from "@fungi.computer/agar";
 import { readOutputSchema } from "@fungi.computer/knapsack/files-read";
 import type { ParakeetToolItem } from "@fungi.computer/parakeet";
 import { useState } from "react";
-import { showConversationToast } from "./conversation-toast.js";
+import { showConversationNotice } from "./conversation-toast.js";
 
 /** Recognize a complete read result as a navigation hint, never as file authority. */
 function fileReference(item: ParakeetToolItem) {
@@ -37,10 +40,13 @@ export function FileResultAction({
       await ui.openNavigation(file);
     } catch (cause) {
       console.error("Chat file navigation failed", cause);
-      showConversationToast(ui, {
-        variant: "error",
-        message: failureMessage("The file could not be opened", cause),
-      });
+      showConversationNotice(
+        ui,
+        failureNotice("Inkcap couldn't open the file", cause, {
+          key: FILE_HANDOFF_NOTICE_KEY,
+          reach: "desktop",
+        }),
+      );
     } finally {
       setPending(false);
     }
@@ -50,11 +56,12 @@ export function FileResultAction({
       <Button
         variant="ghost"
         size="sm"
-        disabled={pending}
         onClick={() => void open()}
         type="button"
+        loading={pending}
+        loadingLabel="Opening file…"
       >
-        {pending ? "Opening file…" : `Open ${file.path} in Inkcap`}
+        {`Open ${file.path} in Inkcap`}
       </Button>
     </div>
   );

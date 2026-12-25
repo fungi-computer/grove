@@ -158,6 +158,8 @@ type SlowOpenGate = {
 };
 declare global {
   var groveSlowOpen: SlowOpenGate | undefined;
+  /** How long after a turn's end the member inbox reports it; absent, at once. */
+  var groveInboxLagMs: number | undefined;
   /** A proof that installs this gate holds the Team's Computers until it releases them. */
   var groveSlowComputers: { release?: () => void } | undefined;
 }
@@ -166,6 +168,8 @@ export type GroveScenario =
   | "home-upgrade-failed"
   /** Gardener's Computer has no capacity until the person tries again. */
   | "instructions-refused"
+  | "archive-app-refused"
+  | "archive-unreadable"
   /** Gardener's Computer is still starting for the first reads. */
   | "instructions-starting"
   | "home-upgrade-pending"
@@ -983,7 +987,7 @@ function previewSession(
         {
           id: "credit-refusal",
           sequence: 2,
-          commandId: null,
+          commandId,
           value: {
             role: "assistant",
             api: "hub-admission",
@@ -1502,7 +1506,8 @@ function previewSession(
       if (
         scenario === "stable-inbox" ||
         scenario === "two-frames" ||
-        scenario === "starter"
+        scenario === "starter" ||
+        scenario === "conversation-empty"
       )
         return replyInInbox(input);
     }
@@ -1986,6 +1991,11 @@ export function createGroveFixture(
     }
   }
   const createdAgents: AppAgent[] = [];
+  const archivedAgents = new Set<string>();
+  const listAgents = (archived: boolean) =>
+    (noAgents ? createdAgents : [...agents, ...createdAgents])
+      .filter(({ agentId }) => archivedAgents.has(agentId) === archived)
+      .map((agent) => ({ ...agent, mayArchive: true }));
   if (scenario === "model-picker" || scenario === "runtime-thinking")
     capabilities.provide(agentSessionRead, {
       open: () =>
@@ -2046,11 +2056,24 @@ export function createGroveFixture(
         directoryFailed = true;
         throw new Error("Agent directory unavailable");
       }
-      return noAgents ? [...createdAgents] : [...agents, ...createdAgents];
+      return listAgents(false);
     },
+    archived: () => Promise.resolve(listAgents(true)),
   });
   if (scenario !== "no-agent-access")
     capabilities.provide(agentManage, {
+      archive: ({ agentId }) => {
+        if (scenario === "archive-app-refused")
+          return Promise.resolve({ refused: "app_not_approved" });
+        if (scenario === "archive-unreadable")
+          return Promise.resolve({ refused: "unreadable" });
+        archivedAgents.add(agentId);
+        return Promise.resolve({ settled: true });
+      },
+      restore: ({ agentId }) => {
+        archivedAgents.delete(agentId);
+        return Promise.resolve({ settled: true });
+      },
       open: unsupported,
       attachComputer: ({ computerId }) =>
         computerId === "computer_unavailable"
@@ -2392,6 +2415,7 @@ export function createGroveFixture(
   // Two frames of one Grove open the same Session: both see one transcript.
   const sharedSessions = new Map<string, Session>();
   const startedSessions = new Map<string, string>();
+  const startedAt = new Map<string, number>();
   const services = {
     // The real app opens a first conversation by itself; the workbench does too.
     autoOpen: true,
@@ -2431,6 +2455,7 @@ export function createGroveFixture(
                 ? `${agentId}-new`
                 : `${agentId}-new-${String(startedSessions.size + 1)}`;
             startedSessions.set(requestId, id);
+            startedAt.set(id, Date.now());
             return Promise.resolve(id);
           }
           // A request that answers late: the new conversation is in view, empty,
@@ -2472,16 +2497,22 @@ export function createGroveFixture(
                       agentId,
                       sessionId,
                       title: "New conversation",
-                      createdAt: at,
+                      createdAt: startedAt.get(sessionId) ?? at,
                       lastActivityAt: at,
                       state: "running",
                     } satisfies MemberInboxSession)
                   : undefined);
               if (!current || current.state === "unavailable") return;
               const changed = { ...current, state, lastActivityAt: at };
-              memberInbox.push([
-                state === "done" ? { ...changed, settledAt: at } : changed,
-              ]);
+              const report = () => {
+                memberInbox.push([
+                  state === "done" ? { ...changed, settledAt: at } : changed,
+                ]);
+              };
+              const lag = globalThis.groveInboxLagMs;
+              if (state === "done" && lag !== undefined)
+                setTimeout(report, lag);
+              else report();
               // A different Session gains attention after the third turn.
               const foreign = memberInbox.current("maker", "maker-5");
               if (state === "done") previewTurns += 1;

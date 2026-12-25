@@ -37,6 +37,7 @@ export function AgentRail({
   canCreate,
   modelsMissing,
   createOpen,
+  menu,
   onAll,
   onWebsites,
   onIssues,
@@ -57,6 +58,8 @@ export function AgentRail({
   /** No model is connected yet, so a new Agent could not reply. */
   modelsMissing: boolean;
   createOpen: boolean;
+  /** The selected Agent's menu, below the Agents; the list's header is full. */
+  menu: ReactNode;
   onAll: () => void;
   onWebsites: () => void;
   onIssues: () => void;
@@ -156,6 +159,7 @@ export function AgentRail({
           ))}
         </div>
       </ScrollArea>
+      {menu}
       {canCreate ? (
         <Tooltip side="right">
           <TooltipTrigger asChild>

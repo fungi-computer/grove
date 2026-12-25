@@ -177,6 +177,7 @@ function Workbench({
   narrow = false,
   tile = false,
   floating = false,
+  fullBleed = false,
   openRequest = null,
   unavailableSessionIds = [],
   models,
@@ -192,6 +193,8 @@ function Workbench({
   tile?: boolean;
   /** A narrow floating window: the frame is as wide as the viewport (380 to 480px). */
   floating?: boolean;
+  /** Fill the viewport when the study itself is the README screenshot. */
+  fullBleed?: boolean;
   openRequest?: AppOpenRequest | null;
   unavailableSessionIds?: readonly string[];
   /** The host's setup fact; omit for a host that does not say. */
@@ -254,10 +257,14 @@ function Workbench({
   }, [fixture, connection, queryClient]);
   return (
     <div
-      className={`mx-auto w-full ${narrow ? "max-w-[24rem]" : floating ? "max-w-full" : tile ? "max-w-[30.625rem]" : "max-w-[76rem]"}`}
+      className={
+        fullBleed
+          ? "fixed inset-0"
+          : `mx-auto w-full ${narrow ? "max-w-[24rem]" : floating ? "max-w-full" : tile ? "max-w-[30.625rem]" : "max-w-[76rem]"}`
+      }
     >
       <div
-        className={`flex flex-col ${tile ? "h-[20.625rem]" : floating ? "h-[36rem]" : "h-[calc(100dvh-2*var(--spacing-xl))] min-h-96"}`}
+        className={`flex flex-col ${fullBleed ? "h-full" : tile ? "h-[20.625rem]" : floating ? "h-[36rem]" : "h-[calc(100dvh-2*var(--spacing-xl))] min-h-96"}`}
         data-theme={theme}
       >
         <div
@@ -353,6 +360,12 @@ export const RowStates = () => <Workbench scenario="row-states" />;
 export const FailedOpen = () => <Workbench scenario="open-error" />;
 export const FailedBaseline = () => <Workbench scenario="baseline-error" />;
 export const Disconnected = () => <Workbench scenario="disconnected" />;
+export const ArchiveAppRefused = () => (
+  <Workbench scenario="archive-app-refused" />
+);
+export const ArchiveUnreadable = () => (
+  <Workbench scenario="archive-unreadable" />
+);
 export const DeepLink = () => (
   <Workbench
     openRequest={{
@@ -437,8 +450,13 @@ export const QueuedRecall = () => (
 );
 
 /** The retained pre-sides conversation, reviewed in light and dark. */
-export const SimpleTimeline = () => (
+export const SimpleTimeline = ({
+  fullBleed = false,
+}: {
+  fullBleed?: boolean;
+}) => (
   <Workbench
+    fullBleed={fullBleed}
     scenario="timeline"
     openRequest={{
       kind: "navigate",
@@ -576,19 +594,20 @@ export const FirstRunNoModel = () => (
 );
 /** An Agent exists but no model is connected. */
 export const AgentNoModel = () => (
-  <Workbench scenario="empty" models="missing" />
+  <Workbench scenario="empty" models="missing" keyConnects />
 );
-/** Returning with saved conversations still requires model setup. */
+/** Returning with saved conversations and no model: the list is there as ever. */
 export const ReturnVisitNoModel = () => <Workbench models="missing" />;
 /** A model is connected and nothing is open yet: Grove opens a conversation. */
 export const FirstRunReady = () => (
   <Workbench scenario="empty" models="ready" />
 );
-/** Inside a conversation with no model: one central setup panel replaces sending. */
+/** Inside a conversation with no model: the card offers one, and a message waits in the box. */
 export const ConversationNoModel = () => (
   <Workbench
     scenario="conversation-empty"
     models="missing"
+    keyConnects
     openRequest={{
       kind: "navigate",
       requestId: "grove-conversation-empty",

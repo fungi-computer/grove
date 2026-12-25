@@ -60,7 +60,7 @@ export class DraftMirror {
   /** Automatic settles since the last good save, so a stubborn conflict cannot loop. */
   private autoSettles = 0;
   private failure = false;
-  private limited = false;
+  private limited: AppStorageError | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private nextWrite = 0;
   /** A send emptied the box or changed what is unconfirmed: save without a pause. */
@@ -97,7 +97,9 @@ export class DraftMirror {
     this.failure = true;
     this.limited =
       cause instanceof AppStorageError &&
-      (cause.code === "too_large" || cause.code === "quota_exceeded");
+      (cause.code === "too_large" || cause.code === "quota_exceeded")
+        ? cause
+        : null;
     this.failed(cause);
     this.publish();
   }
@@ -269,9 +271,15 @@ export class DraftMirror {
     this.failure = false;
   }
 
-  /** Whether the last save failed on a storage limit, not a passing fault. */
-  atStorageLimit() {
-    return this.failure && this.limited;
+  /**
+   * Why the last save met a storage limit, in the host's words when it gave
+   * any, or null when it was a passing fault or saved.
+   */
+  storageLimit() {
+    if (!this.failure || this.limited === null) return null;
+    return (
+      this.limited.rejection.message ?? "This App's storage limit is reached."
+    );
   }
 
   /** Whether any message has a conflict to settle. */

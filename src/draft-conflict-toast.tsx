@@ -23,7 +23,7 @@ export function DraftStatusToast({
 }) {
   const conflicted = mirror.conflicted(identity);
   const failed = !conflicted && !mirror.hasConflicts() && mirror.saveFailed();
-  const limited = failed && mirror.atStorageLimit();
+  const limited = failed ? mirror.storageLimit() : null;
   useEffect(() => {
     if (conflicted) {
       toast.error(
@@ -49,9 +49,9 @@ export function DraftStatusToast({
       );
     } else if (failed) {
       toast.error(
-        limited
-          ? "This message could not be saved: the storage limit is reached. Your text is still here."
-          : "This message could not be saved. Your text is still here.",
+        limited === null
+          ? "This message could not be saved. Your text is still here."
+          : `This message could not be saved. ${limited} Your text is still here.`,
         {
           id: noticeId,
           toasterId,

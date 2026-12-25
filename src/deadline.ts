@@ -12,6 +12,8 @@ export type StartDeadlines = Readonly<{
   sessionMs: number;
   /** The Team's setup prompt claim, after which the prompt is not sent. */
   setupClaimMs: number;
+  /** A first message Grove expects by itself, after which the chat is shown as empty. */
+  firstMessageMs: number;
   /** Saving an Agent's Instructions; longer than the host's own limit, which names the cause. */
   instructionsMs: number;
 }>;
@@ -20,6 +22,7 @@ export const defaultStartDeadlines: StartDeadlines = {
   claimMs: 10_000,
   sessionMs: 30_000,
   setupClaimMs: 15_000,
+  firstMessageMs: 15_000,
   instructionsMs: 45_000,
 };
 

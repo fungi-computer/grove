@@ -37,7 +37,7 @@ export function useStartingDraft() {
   return { draft, change, read, clear };
 }
 
-const sameTarget = (
+export const sameTarget = (
   a: ConversationTarget | null,
   b: ConversationTarget | null,
 ): boolean =>
@@ -151,6 +151,9 @@ export function useStartHandoff({
   }, []);
   return {
     showStarting: state.creating?.cause === "person" || waiting,
+    /** Grove is making the first conversation itself; nothing else is chosen. */
+    startingItself:
+      state.creating?.cause === "auto" && open === null && opening === null,
     awaitingComposer: arrived,
     begin,
     handedOver,
@@ -186,11 +189,14 @@ export function StartingConversation({
   draft,
   onDraft,
   autoFocus = false,
+  waiting = false,
 }: {
   agent?: AppAgent | undefined;
   draft: string;
   onDraft: (text: string) => void;
   autoFocus?: boolean | undefined;
+  /** The pane's own loading line lies over this one: draw no second sign. */
+  waiting?: boolean;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   useComposerTextareaSize(field, draft);
@@ -202,7 +208,9 @@ export function StartingConversation({
       data-starting-conversation
     >
       <div className="flex min-h-0 flex-1" aria-hidden="true">
-        <Skeleton className="m-auto block h-4 w-36 motion-reduce:animate-none" />
+        {waiting ? null : (
+          <Skeleton className="m-auto block h-4 w-36 motion-reduce:animate-none" />
+        )}
       </div>
       <div className="chat-composer">
         <ComposerShell

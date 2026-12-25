@@ -1,7 +1,8 @@
 import { approvals } from "@fungi.computer/agar/approvals";
+import { failureMessage } from "@fungi.computer/agar/errors";
 import type { CapabilityDirectory } from "@fungi.computer/agar";
 import { sessionKey } from "./inbox-identity.js";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** How often a running tool call is asked what it is waiting on. */
 const POLL_MS = 2000;
@@ -13,6 +14,40 @@ const POLL_MS = 2000;
  * still find its approval, only more slowly.
  */
 const IDLE_POLL_MS = 5000;
+
+/** How many failed reads in a row are told to the person. */
+export const UNREAD_AFTER = 3;
+
+/** The directories whose failing list the person has already been told about. */
+const toldUnlisted = new WeakSet<CapabilityDirectory>();
+
+/**
+ * Count one poller's failed lists, and tell the person once however many
+ * pollers share the directory. A list that answers starts over.
+ */
+function unlistedReporter(
+  directory: CapabilityDirectory,
+  tell: ((cause: unknown) => void) | undefined,
+) {
+  let failures = 0;
+  return {
+    listed() {
+      failures = 0;
+      toldUnlisted.delete(directory);
+    },
+    failed(cause: unknown) {
+      failures += 1;
+      if (failures < UNREAD_AFTER || !tell || toldUnlisted.has(directory))
+        return;
+      toldUnlisted.add(directory);
+      tell(cause);
+    },
+  };
+}
+
+/** What the person reads when the pending approvals cannot be listed. */
+export const unlistedMessage = (cause: unknown): string =>
+  `${failureMessage("Pending approvals could not be loaded", cause)} Grove keeps trying.`;
 
 /**
  * The records this Session has parked for a person. A write that needs
@@ -26,8 +61,19 @@ export function useWaitingRecordIds(
   agentId: string,
   sessionId: string,
   running: boolean,
+  /** Called after every list that answered. */
+  onListed?: () => void,
+  /** The list keeps failing. */
+  onUnlisted?: (cause: unknown) => void,
 ): readonly string[] {
   const [ids, setIds] = useState<readonly string[]>([]);
+  // A change of pace restarts the poll, never the count of its failures.
+  const reporter = useRef<ReturnType<typeof unlistedReporter> | null>(null);
+  useEffect(() => {
+    reporter.current = capabilities
+      ? unlistedReporter(capabilities, onUnlisted)
+      : null;
+  }, [capabilities, onUnlisted]);
   useEffect(() => {
     if (capabilities === undefined) {
       setIds([]);
@@ -36,6 +82,12 @@ export function useWaitingRecordIds(
     const directory = capabilities;
     let active = true;
     async function read() {
+      // A Team that did not give Grove its approvals has none to wait for. The
+      // permission can change while the chat is open, so each poll asks.
+      if (!directory.has(approvals)) {
+        setIds((current) => (current.length === 0 ? current : []));
+        return;
+      }
       try {
         const page = await directory
           .require(approvals)
@@ -47,12 +99,13 @@ export function useWaitingRecordIds(
               view.record.requester.sessionId === sessionId,
           )
           .map((view) => view.record.recordId);
-        if (active)
-          setIds((current) =>
-            current.join() === next.join() ? current : next,
-          );
+        if (!active) return;
+        reporter.current?.listed();
+        setIds((current) => (current.join() === next.join() ? current : next));
+        onListed?.();
       } catch (cause) {
         console.warn("Grove could not list pending approvals", cause);
+        if (active) reporter.current?.failed(cause);
       }
     }
     void read();
@@ -64,7 +117,7 @@ export function useWaitingRecordIds(
       active = false;
       clearInterval(timer);
     };
-  }, [capabilities, agentId, sessionId, running]);
+  }, [capabilities, agentId, sessionId, running, onListed]);
   return ids;
 }
 
@@ -75,6 +128,8 @@ export function useWaitingRecordIds(
  */
 export function useAwaitingApprovalSessions(
   capabilities: CapabilityDirectory | undefined,
+  /** The list keeps failing. */
+  onUnlisted?: (cause: unknown) => void,
 ): ReadonlySet<string> {
   const [keys, setKeys] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
@@ -83,12 +138,14 @@ export function useAwaitingApprovalSessions(
       return;
     }
     const directory = capabilities;
+    const reporter = unlistedReporter(directory, onUnlisted);
     let active = true;
     async function read() {
       try {
         const page = await directory
           .require(approvals)
           .list({ state: "pending", limit: 100, readsFingerprint: true });
+        reporter.listed();
         const next = new Set(
           page.items.flatMap((view) => {
             const { agentId, sessionId } = view.record.requester;
@@ -105,6 +162,7 @@ export function useAwaitingApprovalSessions(
           );
       } catch (cause) {
         console.warn("Grove could not list pending approvals", cause);
+        if (active) reporter.failed(cause);
       }
     }
     void read();
@@ -113,6 +171,6 @@ export function useAwaitingApprovalSessions(
       active = false;
       clearInterval(timer);
     };
-  }, [capabilities]);
+  }, [capabilities, onUnlisted]);
   return keys;
 }

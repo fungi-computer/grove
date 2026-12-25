@@ -1,5 +1,99 @@
 # @fungi.computer/grove
 
+## 0.46.0
+
+### Minor Changes
+
+- Changes since 0.45.0:
+
+  - fix(tourtois): show a refused file's whole reason and retry at once
+  - fix(grove): call the phone's way back Chats
+  - fix(apps): say what happened when an App refuses
+  - fix(tourtois): say who lacks access when a restored editor is refused
+  - fix(prints): say try again once, and match tests to the new words
+  - fix(grove): show conversations on the phone's way back
+  - fix(tourtois): name each file hand-off's real cause and replay it
+  - fix(agents): say why an Agent was not archived
+  - fix(grove): close the phone drawer when Issues is chosen
+  - fix(hub): plain words for failures and styled pages where a person lands
+  - fix(readmes): name the starter Apps instead of counting seven
+  - fix(approvals): point a public card at Show all, drop a replaced holder's
+    read
+  - fix(grove): list the chat you just wrote in first
+  - fix(approvals): show the current request after a stale answer
+  - fix(parakeet): send a held message only while the press that asked still
+    stands
+  - fix(grove): send the message held for a model once one is connected
+  - fix(apps): say what a new person reads in plain words
+  - fix(desktop): name window and approval failures, and stay quiet when nothing
+    is wrong
+  - fix(grove): keep an agent's name while its window is opened again
+  - fix(desktop): open Grove without a status and report unread approvals
+  - fix(caps): send an App opened on somebody's own Oyster to its desktop
+  - fix(desktop): keep the wish and say the cause
+  - fix(caps): show the app's icon and a way to Fungi outside a Team
+  - fix(readmes): commands that work and claims that are true
+  - fix(apps): say where to open grove, trellis and bonsai outside a team
+  - fix(grove): keep showing the agent's computer while it is read again
+  - feat(grove): archive and restore Agents from the web
+  - fix(hub): stop promising a sign-in code to every address
+  - fix(caps): keep buttons and loading screens the same size while they work
+  - fix(oyster): let credit decide how much Apps save
+  - fix(parakeet): say why a message was not sent or not paid for
+  - fix(grove): drop old API news from the README
+  - fix(parakeet): keep the model key's place while models load
+  - feat(hub): connect a model from the chat and go on with the message
+  - fix(grove): compare the kept inbox order without a missing entry
+  - fix(pages): give both pages room while someone compares them
+  - fix(grove): wait with one line until the first message is there
+  - feat(spore): show what is left of a subscription in /usage
+  - fix(pages): state the Hub's own reason and tidy the comparison
+  - fix(grove): keep the inbox still unless a conversation changes
+  - fix(grove): leave an open conversation list alone during the first start
+  - feat(pages): list the pages Agents publish and open them beside the chat
+  - fix(parakeet): keep raw input under Details where the host wrote the rows
+  - fix(approvals): say that publishing without asking covers new fork versions
+  - fix(grove): name the permission price only where the permission is given
+  - fix(sites): retry a failed month and show the price a card had
+  - fix(workbench): declare bonsai readme dependency
+  - fix(workbench): fill the grove readme screenshot frame
+  - feat(workbench): make readme screenshots repeatable
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.5.2
+  - @fungi.computer/agar@0.52.0
+  - @fungi.computer/approvals@0.7.2
+  - @fungi.computer/cairn@0.1.3
+  - @fungi.computer/caps@0.28.0
+  - @fungi.computer/knapsack@0.6.9
+  - @fungi.computer/maosaico@0.3.7
+  - @fungi.computer/parakeet@0.30.0
+  - @fungi.computer/session-wire@0.1.1
+  - @fungi.computer/shiitake-extensions@0.18.2
+  - @fungi.computer/shiitake@0.31.1
+  - @fungi.computer/sigils@0.5.0
+  - @fungi.computer/sprite-zdog@0.3.8
+  - @fungi.computer/sprite@0.2.7
+  - @fungi.computer/stipe@0.1.6
+  - @fungi.computer/whistle@0.7.1
+
 ## 0.45.0
 
 ### Minor Changes

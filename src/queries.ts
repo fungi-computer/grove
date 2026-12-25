@@ -8,10 +8,13 @@ import {
   agentSessionRead,
   agentSessionWrite,
   agentToolPolicy,
+  archiveAppAgent,
   createAppAgent,
+  listArchivedAppAgents,
   listAppAgentComputers,
   readAppAgentInstructions,
   renameAppAgent,
+  restoreAppAgent,
   setAppAgentInstructions,
   setAppAgentAvatar,
   type AppAgent,
@@ -29,6 +32,28 @@ import type { LaterMemberInboxSession } from "@fungi.computer/agar/inbox";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useInstructionsEditing } from "./agent-instructions-editing.js";
+
+const noAgents: readonly AppAgent[] = [];
+/**
+ * The Agents, for their names. Opening a window again can give it another
+ * Computer, which starts a new read: the last answer stays until that one is
+ * there. An App that may no longer list Agents reads nothing, and shows none.
+ */
+function useKnownAgents(
+  app: AppRoot | null,
+  {
+    data,
+    isLoading,
+  }: Readonly<{ data?: readonly AppAgent[] | undefined; isLoading: boolean }>,
+): readonly AppAgent[] {
+  const surfaceId = app?.identity.surfaceId ?? null;
+  const [held, setHeld] = useState({ surfaceId, agents: noAgents });
+  if (data === undefined)
+    return isLoading && held.surfaceId === surfaceId ? held.agents : noAgents;
+  if (held.surfaceId !== surfaceId || held.agents !== data)
+    setHeld({ surfaceId, agents: data });
+  return data;
+}
 
 /** The host owns directory and inbox data; Query owns their shared lifetime. */
 function useConversationData(app: AppRoot | null) {
@@ -76,12 +101,12 @@ function useConversationData(app: AppRoot | null) {
     inbox.items,
     refetch,
   ]);
-  return { directory, inbox };
+  return { agents: useKnownAgents(app, directory), directory, inbox };
 }
 
 /** The full window also owns Agent creation and identity editing. */
 export function useInboxData(app: AppRoot | null) {
-  const { directory, inbox } = useConversationData(app);
+  const { agents, directory, inbox } = useConversationData(app);
   const client = useQueryClient();
   const directoryKey = queryKeys.of(app, "agents");
   // The Team Computers New Agent offers, newest first; null when the host
@@ -137,14 +162,60 @@ export function useInboxData(app: AppRoot | null) {
       );
     },
   });
+  const archivedKey = queryKeys.of(app, "archived-agents");
+  const archiveAgent = useMutation({
+    mutationFn: ({ agentId }: { agentId: string }) => {
+      if (!app) throw new Error("No App connection");
+      return archiveAppAgent(app.capabilities, { agentId });
+    },
+    onSuccess: (result, { agentId }) => {
+      if ("refused" in result) return;
+      client.setQueryData<readonly AppAgent[]>(directoryKey, (previous = []) =>
+        previous.filter((item) => item.agentId !== agentId),
+      );
+      void client.invalidateQueries({ queryKey: archivedKey });
+    },
+  });
+  const restoreAgent = useMutation({
+    mutationFn: ({ agentId }: { agentId: string }) => {
+      if (!app) throw new Error("No App connection");
+      return restoreAppAgent(app.capabilities, { agentId });
+    },
+    onSuccess: async (result, { agentId }) => {
+      if ("refused" in result) return;
+      client.setQueryData<readonly AppAgent[]>(archivedKey, (previous) =>
+        previous?.filter((item) => item.agentId !== agentId),
+      );
+      await client.invalidateQueries({ queryKey: directoryKey });
+    },
+  });
   return {
+    agents,
     directory,
     inbox,
     computerChoices,
     createAgent,
     renameAgent,
     setAgentAvatar,
+    archiveAgent,
+    restoreAgent,
   };
+}
+
+/** The archived Agents, read only while somebody looks at them. */
+export function useArchivedAgents(app: AppRoot | null, open: boolean) {
+  return useQuery({
+    ...capabilityQuery(
+      app,
+      agentList,
+      queryKeys.of(app, "archived-agents"),
+      () => {
+        if (!app) throw new Error("No App connection");
+        return listArchivedAppAgents(app.capabilities);
+      },
+    ),
+    enabled: open && app?.capabilities.has(agentList) === true,
+  });
 }
 
 /** Whether the open Agent's App-tool policy still awaits the owner's approval. */
@@ -301,6 +372,38 @@ export function useAgentInstructions(
   });
   return { canUse, read, failure, save, ...useInstructionsEditing(agentId) };
 }
+
+/**
+ * The Computer an Agent works on, for the footer. Opening a window again can
+ * give it another Computer and new grants, which clears both answers from the
+ * cache: the last complete one stays until they are read again.
+ */
+export function useAgentComputer(
+  agentId: string | null,
+  instructions: ReturnType<typeof useAgentInstructions>["read"],
+  choices: ReturnType<typeof useInboxData>["computerChoices"],
+) {
+  const reading = instructions.isLoading || choices.isLoading;
+  const computers = choices.data ?? noComputers;
+  const home = instructions.data?.home?.name;
+  const computerId =
+    computers.find((computer) => computer.name === home)?.computerId ?? null;
+  const [held, setHeld] = useState({ agentId, computerId, computers });
+  if (reading)
+    return held.agentId === agentId
+      ? { ...held, reading }
+      : { agentId, computerId: null, computers, reading };
+  if (
+    held.agentId !== agentId ||
+    held.computerId !== computerId ||
+    held.computers !== computers
+  )
+    setHeld({ agentId, computerId, computers });
+  return { agentId, computerId, computers, reading };
+}
+const noComputers: NonNullable<
+  ReturnType<typeof useInboxData>["computerChoices"]["data"]
+> = [];
 
 /** One Agent's Full access: whether it is on, and whether this member may change it. */
 export function useAgentFullAccess(

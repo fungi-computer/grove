@@ -4,6 +4,7 @@ import {
   visibleApprovalText,
 } from "@fungi.computer/approvals/text";
 import { approvals } from "@fungi.computer/agar/approvals";
+import { failureMessage } from "@fungi.computer/agar/errors";
 import type { CapabilityDirectory } from "@fungi.computer/agar";
 import {
   MAX_APPROVAL_DENIAL_NOTE_LENGTH,
@@ -22,7 +23,11 @@ import {
 import { ApprovalCard } from "@fungi.computer/parakeet";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Status } from "@fungi.computer/caps/components/status";
-import { useWaitingRecordIds } from "./approval-awaiting.js";
+import {
+  UNREAD_AFTER,
+  unlistedMessage,
+  useWaitingRecordIds,
+} from "./approval-awaiting.js";
 import {
   useCallback,
   useEffect,
@@ -66,7 +71,13 @@ function ApprovalOwner({
   recordId,
   capabilities,
   agentId,
+  onList,
+  onUnread,
 }: Readonly<{
+  /** Calls `read` again after each list; returns how to stop. */
+  onList: (read: () => void) => () => void;
+  /** This record still could not be read after a few lists. */
+  onUnread: (cause: unknown) => void;
   recordId: string;
   capabilities: CapabilityDirectory;
   agentId: string;
@@ -80,28 +91,44 @@ function ApprovalOwner({
     setView(next);
     for (const listener of listeners.current) listener();
   }, []);
+  const holder = useRef(capabilities);
   useEffect(() => {
     // Never carry a previous holder's metadata across a capability replacement.
+    holder.current = capabilities;
     latest.current = undefined;
     setView(undefined);
   }, [capabilities]);
   useEffect(() => {
     let active = true;
-    async function read() {
+    let reading = false;
+    let read = false;
+    let failures = 0;
+    // A record the composer never received has no Approve or Deny, and its
+    // Agent waits: every list asks for it again until it answers.
+    async function readRecord() {
+      if (reading || read) return;
+      reading = true;
       try {
         const next = await capabilities
           .require(approvals)
           .get({ recordId, readsFingerprint: true });
+        read = true;
         if (active) show(next);
       } catch (cause) {
         console.warn("Grove could not read the approval", cause);
+        failures += 1;
+        if (active && failures === UNREAD_AFTER) onUnread(cause);
+      } finally {
+        reading = false;
       }
     }
-    void read();
+    const stop = onList(() => void readRecord());
+    void readRecord();
     return () => {
       active = false;
+      stop();
     };
-  }, [capabilities, recordId, show]);
+  }, [capabilities, recordId, show, onList, onUnread]);
   const answerable =
     view?.canAnswer === true && view.record.state === "pending";
   const module = view?.record.module;
@@ -136,6 +163,13 @@ function ApprovalOwner({
         if (result.kind === "answered") show(result.view);
         return result;
       },
+      reread: async () => {
+        const next = await capabilities
+          .require(approvals)
+          .get({ recordId, readsFingerprint: true });
+        // A slow read must not put a replaced holder's request back.
+        if (holder.current === capabilities) show(next);
+      },
       family:
         !family || module === undefined || access === undefined
           ? undefined
@@ -146,7 +180,7 @@ function ApprovalOwner({
                       label: "Always allow…",
                       title: `Give ${agentName} the Publish Apps permission?`,
                       facts: [],
-                      body: `This covers ${coverage ?? "publishing"}, without asking again. You can take it back in the Agent’s Connectors permissions.`,
+                      body: `This covers ${coverage ?? "publishing"}, without asking again. This includes new versions of forks your Team already uses. One with full access, like your shell, can act as whoever opens it. You can take it back in the Agent’s Connectors permissions.`,
                       confirm: "Give permission",
                       active: `Publish Apps is on for ${agentName}. Approve this action to continue.`,
                     }
@@ -178,6 +212,7 @@ function ApprovalOwner({
   }, [
     answerable,
     capabilities,
+    recordId,
     agentId,
     family,
     module,
@@ -240,7 +275,44 @@ export function ApprovalOwners({
       ),
     [timeline.settled, timeline.tail],
   );
-  const ids = useWaitingRecordIds(capabilities, agentId, sessionId, running);
+  const reads = useRef(new Set<() => void>());
+  const onList = useCallback((read: () => void) => {
+    reads.current.add(read);
+    return () => {
+      reads.current.delete(read);
+    };
+  }, []);
+  const readAgain = useCallback(() => {
+    for (const read of reads.current) read();
+  }, []);
+  const store = useParakeetInteractions();
+  // One toast for the conversation, however many of its records fail.
+  const told = useRef(false);
+  const onUnread = useCallback(
+    (cause: unknown) => {
+      if (told.current) return;
+      told.current = true;
+      store.toast({
+        variant: "error",
+        message: `${failureMessage("An approval could not be loaded", cause)} Grove keeps trying. You can also answer it under Approvals.`,
+      });
+    },
+    [store],
+  );
+  const onUnlisted = useCallback(
+    (cause: unknown) => {
+      store.toast({ variant: "error", message: unlistedMessage(cause) });
+    },
+    [store],
+  );
+  const ids = useWaitingRecordIds(
+    capabilities,
+    agentId,
+    sessionId,
+    running,
+    readAgain,
+    onUnlisted,
+  );
   return (
     <>
       {capabilities === undefined
@@ -251,6 +323,8 @@ export function ApprovalOwners({
               recordId={recordId}
               capabilities={capabilities}
               agentId={agentId}
+              onList={onList}
+              onUnread={onUnread}
             />
           ))}
       {children}

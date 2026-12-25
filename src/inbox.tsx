@@ -17,6 +17,7 @@ import { AppError } from "@fungi.computer/agar";
 import type { LaterMemberInboxSession } from "@fungi.computer/agar/inbox";
 import { Alert } from "@fungi.computer/caps/components/alert";
 import { CardTitle } from "@fungi.computer/caps/components/card";
+import { billingAction, openBilling, usageNotice } from "./admission-link.js";
 import { AgentRail, connectModelFirst } from "./agent-rail.js";
 import { TeamNotices } from "./team-notices.js";
 import { NavigationRails, useNavigationDesktop } from "./navigation-rails.js";
@@ -47,8 +48,14 @@ import {
   agentSessionWrite,
   agentStop,
   type AppAgent,
+  type AppAgentArchiveResult,
   type AppAgentCreateInput,
 } from "@fungi.computer/agar/agents";
+import {
+  ArchiveAgentControl,
+  archiveRefusals,
+  type ArchivedAgentsRead,
+} from "./archive-agent-control.js";
 import { EditAgentControl } from "./edit-agent-control.js";
 import { AllowAppToolsControl } from "./allow-app-tools-control.js";
 import type { FullAccessState } from "@fungi.computer/approvals";
@@ -88,7 +95,9 @@ import {
 } from "./setup-prompt.js";
 import {
   agentTurns,
+  useArchivedAgents,
   useInboxData,
+  useAgentComputer,
   useAgentInstructions,
   useAgentExtensions,
   useAgentFullAccess,
@@ -128,10 +137,11 @@ import {
 } from "lucide-react";
 import { ScrollArea } from "@fungi.computer/caps/components/scroll-area";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
-import { PaneLoading, RowsSkeleton } from "./pane-loading.js";
+import { EmptyThread, PaneLoading, RowsSkeleton } from "./pane-loading.js";
 import {
   StartingConversation,
   draftFor,
+  sameTarget,
   handOffCreated,
   useStartHandoff,
   useStartingDraft,
@@ -140,8 +150,14 @@ import {
 import { lazyGroveModule } from "./lost-module.js";
 import { ModelSetup } from "./model-setup.js";
 import { InboxList } from "./inbox-list.js";
-import { useAwaitingApprovalSessions } from "./approval-awaiting.js";
-import { showConversationToast } from "./conversation-toast.js";
+import {
+  unlistedMessage,
+  useAwaitingApprovalSessions,
+} from "./approval-awaiting.js";
+import {
+  showConversationNotice,
+  showConversationToast,
+} from "./conversation-toast.js";
 import type { WebsiteInboxRow } from "./website-conversations.js";
 import { useWebsiteInbox } from "./website-inbox.js";
 import {
@@ -309,14 +325,18 @@ function ConnectedInbox({
     conversationView?.snapshot ?? (() => emptyViewSnapshot),
   );
   const {
+    agents,
     directory,
     inbox,
     computerChoices,
     createAgent: createAgentMutation,
     renameAgent: renameAgentMutation,
     setAgentAvatar: setAgentAvatarMutation,
+    archiveAgent: archiveAgentMutation,
+    restoreAgent: restoreAgentMutation,
   } = useInboxData(connection);
-  const agents = directory.data ?? [];
+  const [archivedOpen, setArchivedOpen] = useState(false);
+  const archivedAgents = useArchivedAgents(connection, archivedOpen);
   const directoryLoading =
     directory.isPending && (connection?.capabilities.has(agentList) ?? true);
   const error = directory.error?.message ?? null;
@@ -408,6 +428,7 @@ function ConnectedInbox({
   // created one is open; what was typed moves into its composer then.
   const {
     showStarting: starting,
+    startingItself,
     awaitingComposer,
     begin: beginHandoff,
     handedOver,
@@ -502,6 +523,18 @@ function ConnectedInbox({
     null,
   );
   const setupClaimed = useRef(false);
+  const [threadEmpty, setThreadEmpty] = useState(false);
+  // Known once no first message is coming by itself into that conversation.
+  const [setupSettled, setSetupSettled] = useState(false);
+  useEffect(() => {
+    if (setupTarget === null) return;
+    const timer = setTimeout(() => {
+      setSetupSettled(true);
+    }, deadlines.firstMessageMs);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [deadlines.firstMessageMs, setupTarget]);
   const handledOpenRequestId = useRef<string | null>(null);
   // The route as the router last published it, for a new view to rejoin.
   const routeRef = useRef<{ agentId: string; sessionId: string } | null>(null);
@@ -686,29 +719,35 @@ function ConnectedInbox({
         sessionCreateIntent.current = intent;
         // The new conversation is in view now; the dialog has done its part.
         setCreation(null);
-        setNavOpen(false);
+        // Grove's own start leaves a list the person opened meanwhile alone.
+        if (startCause === "person") setNavOpen(false);
         const sessionId = await startMutation.mutateAsync(intent);
         // The loaded member inbox owns the new row and resumes its feed.
         // A Session another choice has since superseded is simply not shown.
         // The starting pane stays up until this Session is open, and what was
         // typed moves into its composer then.
         const placed = handOffCreated(
-          beginHandoff,
+          (target) => {
+            beginHandoff(target);
+            if (startCause === "auto") setSetupTarget(target);
+          },
           { agentId, sessionId },
           () => conversationView.created(ticket, { agentId, sessionId }),
         );
         if (placed.accepted) {
-          if (startCause === "auto") setSetupTarget({ agentId, sessionId });
           if (startMutation.isError) startMutation.reset();
           websites.clear();
           setWebsitesOnly(false);
           setIssuesOpen(false);
-        } else beginHandoff(null);
+        } else {
+          beginHandoff(null);
+          if (startCause === "auto") setSetupTarget(null);
+        }
         // Session creation can beat this App's visibility feed delta. Reload
         // the owner snapshot without delaying the new conversation opening.
         inbox.refresh();
         setCreation(null);
-        setNavOpen(false);
+        if (startCause === "person") setNavOpen(false);
         if (sessionCreateIntent.current === intent)
           sessionCreateIntent.current = null;
         return undefined;
@@ -906,8 +945,15 @@ function ConnectedInbox({
   ]);
   const loadingSessions = inbox.status === "loading";
   const inboxFailed = inbox.status === "error";
+  const reportUnlistedApprovals = useCallback((cause: unknown) => {
+    showConversationToast(toastUiRef.current, {
+      variant: "error",
+      message: unlistedMessage(cause),
+    });
+  }, []);
   const awaitingApproval = useAwaitingApprovalSessions(
     connection?.capabilities,
+    reportUnlistedApprovals,
   );
   const canCreateAgent = connection?.capabilities.has(agentManage) ?? false;
   const canWriteAgent =
@@ -957,6 +1003,7 @@ function ConnectedInbox({
   const emptyModelSetup =
     desktop &&
     modelsMissing &&
+    agents.length === 0 &&
     listed === 0 &&
     view.unavailable.length === 0 &&
     view.unknownRows === 0 &&
@@ -996,8 +1043,9 @@ function ConnectedInbox({
         {
           kind: "button",
           id: "agents",
-          text: "Agents and conversations",
-          icon: "folder",
+          // A word, not a mark: released hosts know no icon that says
+          // conversations, and a phone's bar has room for one short word.
+          text: "Chats",
           opens: "dialog",
           expanded: navOpen,
         },
@@ -1286,6 +1334,13 @@ function ConnectedInbox({
     () =>
       connection?.ui.onNoticeAction((action) => {
         if (
+          action.key === usageNotice &&
+          action.actionId === billingAction.id
+        ) {
+          openBilling(connection.ui);
+          return;
+        }
+        if (
           action.key !== homeNotice ||
           action.actionId !== "retry" ||
           !failedHome.current ||
@@ -1317,10 +1372,11 @@ function ConnectedInbox({
       agentName: pickerAgent.name,
     });
   }, [repairFailure, openConversation, pickerAgent, showHomeFailure]);
-  const homeName = homeInstructions.read.data?.home?.name;
-  const chosenComputer =
-    computerChoices.data?.find((computer) => computer.name === homeName)
-      ?.computerId ?? null;
+  const agentComputer = useAgentComputer(
+    pickerAgentId,
+    homeInstructions.read,
+    computerChoices,
+  );
   const pickerItems: AppStatusItem[] = [
     ...(connection?.capabilities.has(agentManage)
       ? [
@@ -1329,13 +1385,16 @@ function ConnectedInbox({
             id: "home-computer",
             text: "Computer",
             plural: "Computers",
-            value: chosenComputer,
-            placeholder: "Choose a Computer",
+            value: agentComputer.computerId,
+            placeholder: agentComputer.reading
+              ? "Loading"
+              : "Choose a Computer",
             disabled:
               !openConversation ||
               homeSelection.isPending ||
+              agentComputer.reading ||
               computerChoices.isPending,
-            options: (computerChoices.data ?? []).map((computer) => ({
+            options: agentComputer.computers.map((computer) => ({
               id: computer.computerId,
               text: statusText(computer.name),
             })),
@@ -1477,7 +1536,6 @@ function ConnectedInbox({
       loadingSessions ||
       inboxFailed ||
       error ||
-      modelsMissing ||
       listed > 0 ||
       startAgent === undefined ||
       !canWriteAgent ||
@@ -1496,7 +1554,6 @@ function ConnectedInbox({
     inboxFailed,
     listed,
     loadingSessions,
-    modelsMissing,
     openConversation,
     openRequest,
     services.autoOpen,
@@ -1538,6 +1595,8 @@ function ConnectedInbox({
       selectSession(recentOverall.agentId, recentOverall.sessionId);
     } else if (startAgent !== undefined && canWriteAgent) {
       autoStarted.current = true;
+      // The person asked to write, so the composer comes into view.
+      setNavOpen(false);
       void startConversation(startAgent.agentId, "auto");
     } else setCreation("agent");
   }, [
@@ -1602,7 +1661,10 @@ function ConnectedInbox({
       "Saving the setup",
     ).then(
       (requestId) => {
-        if (requestId === null) return;
+        if (requestId === null) {
+          setSetupSettled(true);
+          return;
+        }
         setComposeDraft({
           requestId,
           text: setupPromptText,
@@ -1611,6 +1673,7 @@ function ConnectedInbox({
         });
       },
       (cause: unknown) => {
+        setSetupSettled(true);
         console.error("Grove could not claim the setup prompt", cause);
         reportOpeningFailure(
           failureMessage("The setup could not be started", cause),
@@ -1705,6 +1768,105 @@ function ConnectedInbox({
     },
     [connection, setAgentAvatarMutation.mutateAsync],
   );
+  // One toast says what happened or why nothing did.
+  const settleArchive = async (
+    change: () => Promise<AppAgentArchiveResult>,
+    done: string,
+    failed: string,
+  ): Promise<boolean> => {
+    const ui = connection?.ui ?? null;
+    const say = (message: string, variant: "success" | "error") => {
+      showConversationToast(ui, { message, variant });
+    };
+    try {
+      const result = await change();
+      if ("refused" in result) {
+        const why = archiveRefusals[result.refused];
+        // A cause longer than a title must not be cut mid-word, so it has its own line.
+        showConversationNotice(ui, {
+          ...messageNotice(failed, "error", { reach: "desktop" }),
+          cause: `${why.charAt(0).toUpperCase()}${why.slice(1)}.`,
+        });
+        return false;
+      }
+      say(
+        result.settled
+          ? done
+          : `${done} Lists and its schedules follow in a minute.`,
+        "success",
+      );
+      return true;
+    } catch (cause) {
+      console.error("Agent archive change failed", cause);
+      showConversationNotice(
+        ui,
+        failureNotice(failed, cause, { reach: "desktop" }),
+      );
+      return false;
+    }
+  };
+  const archiveAgent = async (agent: AppAgent): Promise<boolean> => {
+    const { agentId } = agent;
+    const label = agentLabel(agent);
+    const archived = await settleArchive(
+      () => archiveAgentMutation.mutateAsync({ agentId }),
+      `${label} is archived.`,
+      `${label} wasn't archived`,
+    );
+    if (!archived) return false;
+    if (agentFilterId === agentId) setAgentFilterId(null);
+    if (startAgentId === agentId) setStartAgentId(null);
+    if (openConversation?.agentId === agentId) conversationView?.leave(true);
+    return true;
+  };
+  const restoreAgent = (agent: AppAgent): Promise<boolean> => {
+    const label = agentLabel(agent);
+    return settleArchive(
+      () => restoreAgentMutation.mutateAsync({ agentId: agent.agentId }),
+      `${label} is back.`,
+      `${label} wasn't restored`,
+    );
+  };
+  const archivedRead: ArchivedAgentsRead =
+    archivedAgents.data !== undefined
+      ? { status: "read", agents: archivedAgents.data }
+      : archivedAgents.error !== null
+        ? {
+            status: "failed",
+            reason: failureMessage(
+              "Archived Agents couldn't be loaded",
+              archivedAgents.error,
+            ),
+            retry: () => {
+              void archivedAgents.refetch();
+            },
+          }
+        : { status: "loading" };
+  const archiveControl =
+    canCreateAgent && !websitesOnly ? (
+      <ArchiveAgentControl
+        agent={renameTarget}
+        working={sessions.some(
+          (row) =>
+            row.agentId === renameTarget?.agentId && row.state === "running",
+        )}
+        archive={archiveAgent}
+        archived={archivedRead}
+        onOpenArchived={setArchivedOpen}
+        restore={restoreAgent}
+        failed={(change, name, cause) => {
+          console.error("Agent archive change threw", cause);
+          showConversationNotice(
+            connection?.ui ?? null,
+            failureNotice(
+              `${change === "archive" ? "Archiving" : "Restoring"} ${name} didn't finish`,
+              cause,
+              { reach: "desktop" },
+            ),
+          );
+        }}
+      />
+    ) : null;
   const approveAgentTools = useCallback(() => {
     const status = toolPolicy.status.data;
     if (!facetAgent || status === undefined || status === null) return;
@@ -1847,12 +2009,41 @@ function ConnectedInbox({
   // A composer never takes focus from an open create dialog, including the
   // loading composer that can mount after the dialog does.
   const composerAutoFocus = (desktop || readyToType) && creation === null;
+  // From opening until its first message, a conversation Grove starts by
+  // itself has one loading line at one place. "No messages yet" would be untrue
+  // while the setup prompt is on its way, or while the host has yet to say
+  // whether there is one.
+  const firstMessageComing =
+    sameTarget(setupTarget, openConversation) &&
+    !setupSettled &&
+    memberStorage !== undefined &&
+    (setup === undefined || setupReady);
+  const opensItself =
+    !reloadRequired &&
+    !issuesShown &&
+    !websitesOnly &&
+    websites.selected === undefined &&
+    (startingItself ||
+      (setupTarget !== null && sameTarget(setupTarget, pendingSelection)) ||
+      (sameTarget(setupTarget, openConversation) && awaitingComposer) ||
+      (firstMessageComing && threadEmpty) ||
+      (openConversation === null &&
+        pendingSelection === null &&
+        !starting &&
+        (connection === null ||
+          directoryLoading ||
+          (!autoDecided && agents.length > 0))));
+  // What the person typed while the chat started reaches its composer before
+  // the setup prompt goes out: that prompt never takes the composer.
+  const typedFirst =
+    composeDraft?.send === true ? draftFor(handedOver, openConversation) : null;
   const startingPane = (
     <StartingConversation
       agent={startingAgent}
       draft={startDraft.draft}
       onDraft={startDraft.change}
       autoFocus={composerAutoFocus}
+      waiting={opensItself}
     />
   );
 
@@ -1939,6 +2130,7 @@ function ConnectedInbox({
             canCreate={connection !== null && canCreateAgent}
             modelsMissing={modelsMissing}
             createOpen={creation === "agent"}
+            menu={archiveControl}
             onAll={() => {
               setAgentFilterId(null);
               setWebsitesOnly(false);
@@ -1950,6 +2142,7 @@ function ConnectedInbox({
               setIssuesOpen(false);
             }}
             onIssues={() => {
+              setNavOpen(false);
               setWebsitesOnly(false);
               setIssuesOpen(true);
             }}
@@ -2164,7 +2357,6 @@ function ConnectedInbox({
                     loading={loadingSessions || websites.loading}
                     failed={!!error || inboxFailed || websites.failed}
                     showEmptyState={
-                      !modelsMissing &&
                       agents.length > 0 &&
                       (!websitesOnly || (!desktop && navOpen))
                     }
@@ -2214,7 +2406,7 @@ function ConnectedInbox({
         </NavigationRails>
       )}
       <section
-        className="inbox-conversation-shell flex min-h-0 min-w-0 flex-1 flex-col"
+        className="inbox-conversation-shell relative flex min-h-0 min-w-0 flex-1 flex-col"
         aria-label="Conversation"
       >
         <TeamNotices app={connection} />
@@ -2229,7 +2421,7 @@ function ConnectedInbox({
           </Suspense>
         ) : websitesOnly && websites.loading ? (
           <PaneLoading />
-        ) : starting ? (
+        ) : starting || (startingItself && !websitesOnly) ? (
           startingPane
         ) : pendingSelection !== null && openConversation === null ? (
           <PaneLoading />
@@ -2238,15 +2430,22 @@ function ConnectedInbox({
             open={openConversation}
             loading={awaitingComposer ? startingPane : undefined}
             onReady={settleHandoff}
+            // The line over the pane speaks until the first message is here.
+            empty={
+              firstMessageComing ? (
+                <EmptyThread onEmpty={setThreadEmpty} />
+              ) : undefined
+            }
             connection={connection}
             commands={groveRuntime}
             renderConversation={services.renderConversation}
             composeDraft={
+              typedFirst ??
               draftFor(composeDraft, openConversation) ??
               draftFor(handedOver, openConversation)
             }
             onPrefilled={() => {
-              setComposeDraft(null);
+              if (typedFirst === null) setComposeDraft(null);
             }}
             onForked={onForked}
             onOpen={openBeside}
@@ -2258,9 +2457,10 @@ function ConnectedInbox({
           />
         ) : reloadRequired ? (
           <p className="m-auto text-sm text-dim">Chat couldn't load.</p>
-        ) : !connection || directoryLoading ? (
-          <PaneLoading />
-        ) : websitesOnly && !websites.loading && !websites.failed && !error ? (
+        ) : opensItself ? null : websitesOnly &&
+          !websites.loading &&
+          !websites.failed &&
+          !error ? (
           !desktop && navOpen ? null : (
             <EmptyState
               className="inbox-empty"
@@ -2273,7 +2473,11 @@ function ConnectedInbox({
               }
             />
           )
-        ) : modelsMissing && (agents.length > 0 || canCreateAgent) ? (
+        ) : connection &&
+          modelsMissing &&
+          agents.length === 0 &&
+          canCreateAgent ? (
+          // With an Agent to talk to, the chat itself asks for the model.
           <ModelSetup
             connection={connection}
             navigation={
@@ -2377,6 +2581,7 @@ function ConnectedInbox({
             ]}
           />
         )}
+        {opensItself ? <PaneLoading over /> : null}
       </section>
       {besideConversation === null ? null : (
         <section

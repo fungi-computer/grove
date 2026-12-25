@@ -9,6 +9,7 @@ import {
   sessionCommandDefinitions,
   type ParakeetCommandRuntime,
 } from "@fungi.computer/parakeet/headless";
+import { billingAction, usageNotice } from "./admission-link.js";
 import { readAgentModels } from "./agent-models.js";
 
 /** Registers commands only for an open conversation, after its client is needed. */
@@ -19,6 +20,7 @@ export function ConversationCommands({
   commands,
   onForked,
   readModels,
+  billing = false,
   onEffectiveModel,
   onModels,
 }: {
@@ -28,6 +30,8 @@ export function ConversationCommands({
   commands: ParakeetCommandRuntime;
   onForked: (sessionId: string) => void;
   readModels: boolean;
+  /** Whether this host has a Billing page for the Team's credit. */
+  billing?: boolean;
   onEffectiveModel: (model: ModelPreference | null | undefined) => void;
   /** The models this Agent may use, once the host has listed them. */
   onModels?: ((models: AgentModelList) => void) | undefined;
@@ -108,6 +112,25 @@ export function ConversationCommands({
           sessionResumeAvailable: false,
           forkAvailable: true,
           onForked,
+          showUsage:
+            connection && billing
+              ? ([title = "", ...rest]) => {
+                  void connection.ui
+                    .notify({
+                      tone: "info",
+                      title,
+                      cause: [
+                        ...rest,
+                        "Your Team's credit is in Billing.",
+                      ].join(" "),
+                      key: usageNotice,
+                      actions: [billingAction],
+                    })
+                    .catch((cause: unknown) => {
+                      console.error("Chat usage notice failed", cause);
+                    });
+                }
+              : undefined,
         }),
         ...(readModels
           ? sessionModelCommandDefinitions(session, {
@@ -155,6 +178,7 @@ export function ConversationCommands({
     onForked,
     modelCatalog,
     readModels,
+    billing,
     connection,
     agentId,
   ]);
