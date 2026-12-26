@@ -9,11 +9,13 @@ import type { CapabilityDirectory } from "@fungi.computer/agar";
 import {
   MAX_APPROVAL_DENIAL_NOTE_LENGTH,
   approvalDisplayText,
+  type ApprovalRecord,
   type ApprovalView,
   type ApprovalAnswerInput,
 } from "@fungi.computer/approvals";
 import {
   approvalRefusal,
+  approvalWorkName,
   createParakeetInteractions,
   useApprovalAwaiting,
   useParakeetInteractions,
@@ -25,8 +27,11 @@ import { Button } from "@fungi.computer/caps/components/button";
 import { Status } from "@fungi.computer/caps/components/status";
 import {
   UNREAD_AFTER,
+  refusal,
   unlistedMessage,
   useWaitingRecordIds,
+  useWorkingRecords,
+  type WorkingRecord,
 } from "./approval-awaiting.js";
 import {
   useCallback,
@@ -62,6 +67,25 @@ function publicationCoverage(
   }
 }
 
+/** The toast for approved work the host ended, naming its own cause. */
+export function deniedMessage(record: ApprovalRecord): string | undefined {
+  const refused = refusal(record);
+  if (refused === undefined) return undefined;
+  return `${approvalWorkName(record)} ${refused.ended}. ${refused.cause}`.trim();
+}
+
+/** What a card says of work that ended badly. */
+function endedWords({ record, ended }: WorkingRecord) {
+  if (ended === undefined) return undefined;
+  if (ended === "unknown")
+    return { tone: "warning", words: "Result unknown" } as const;
+  const refused = refusal(record);
+  if (refused === undefined) return undefined;
+  const { cause } = refused;
+  const words = `${refused.ended.charAt(0).toUpperCase()}${refused.ended.slice(1)}. ${cause}`;
+  return { tone: "error", words: words.trim() } as const;
+}
+
 /**
  * One pending record, owned for as long as the conversation lists it, whether
  * or not its tool row is scrolled into view. The owner supplies the current
@@ -73,7 +97,10 @@ function ApprovalOwner({
   agentId,
   onList,
   onUnread,
+  onView,
 }: Readonly<{
+  /** Every view of the record, so approved work is followed from the answer. */
+  onView: (view: ApprovalView) => void;
   /** Calls `read` again after each list; returns how to stop. */
   onList: (read: () => void) => () => void;
   /** This record still could not be read after a few lists. */
@@ -86,11 +113,15 @@ function ApprovalOwner({
   const [view, setView] = useState<ApprovalView | null>();
   const latest = useRef<ApprovalView | undefined>(undefined);
   const listeners = useRef(new Set<() => void>());
-  const show = useCallback((next: ApprovalView | null) => {
-    latest.current = next ?? undefined;
-    setView(next);
-    for (const listener of listeners.current) listener();
-  }, []);
+  const show = useCallback(
+    (next: ApprovalView | null) => {
+      latest.current = next ?? undefined;
+      setView(next);
+      if (next !== null) onView(next);
+      for (const listener of listeners.current) listener();
+    },
+    [onView],
+  );
   const holder = useRef(capabilities);
   useEffect(() => {
     // Never carry a previous holder's metadata across a capability replacement.
@@ -252,7 +283,8 @@ function reportFailure(cause: unknown) {
 /**
  * Own every approval this Session has parked: each is read from its
  * member-bound owner and put in the composer's queue, where the question is
- * asked. A card disappears when it is answered, withdrawn or expired.
+ * asked. A card leaves when its request is withdrawn, expired or denied; an
+ * approved one stays as running work until the ledger reports how it ended.
  */
 export function ApprovalOwners({
   capabilities,
@@ -305,13 +337,61 @@ export function ApprovalOwners({
     },
     [store],
   );
+  const onDenied = useCallback(
+    (record: ApprovalRecord) => {
+      const message = deniedMessage(record);
+      if (message !== undefined) store.toast({ variant: "error", message });
+    },
+    [store],
+  );
+  const onUnchecked = useCallback(
+    (cause: unknown) => {
+      store.toast({
+        variant: "error",
+        message: `${failureMessage("Approved work could not be checked", cause)} Grove keeps trying.`,
+      });
+    },
+    [store],
+  );
+  const { records, see, follow, seed } = useWorkingRecords(
+    capabilities,
+    agentId,
+    sessionId,
+    { onDenied, onUnread: onUnchecked },
+  );
+  const onListed = useCallback(() => {
+    seed();
+    readAgain();
+  }, [seed, readAgain]);
   const ids = useWaitingRecordIds(
     capabilities,
     agentId,
     sessionId,
     running,
-    readAgain,
+    onListed,
     onUnlisted,
+  );
+  const listed = useRef(ids);
+  useEffect(() => {
+    for (const recordId of listed.current)
+      if (!ids.includes(recordId)) follow(recordId);
+    listed.current = ids;
+  }, [ids, follow]);
+  useEffect(() => {
+    store.showWork(
+      records.map((entry) => ({
+        key: entry.record.recordId,
+        name: approvalWorkName(entry.record),
+        since: entry.since,
+        ended: endedWords(entry),
+      })),
+    );
+  }, [records, store]);
+  useEffect(
+    () => () => {
+      store.showWork([]);
+    },
+    [store],
   );
   return (
     <>
@@ -325,6 +405,7 @@ export function ApprovalOwners({
               agentId={agentId}
               onList={onList}
               onUnread={onUnread}
+              onView={see}
             />
           ))}
       {children}

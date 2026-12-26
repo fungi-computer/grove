@@ -1,5 +1,22 @@
 # @fungi.computer/grove
 
+## 0.47.1
+
+### Patch Changes
+
+- Changes since 0.47.0:
+
+  - fix(grove): show how approved work ended even when no read saw it run
+  - fix(grove): keep the approval card as running work until the result
+  - fix(grove): show approved work as running until its result arrives
+  - fix(deployment): the walk approves the picture it picks from the opener
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/parakeet@0.30.3
+  - @fungi.computer/shiitake-extensions@0.18.4
+  - @fungi.computer/shiitake@0.31.3
+
 ## 0.47.0
 
 ### Minor Changes
