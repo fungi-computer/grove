@@ -14,7 +14,10 @@ import {
   homeInstructionsFailure,
 } from "@fungi.computer/agar/failure";
 import { AppError } from "@fungi.computer/agar";
-import type { LaterMemberInboxSession } from "@fungi.computer/agar/inbox";
+import {
+  setupPromptText,
+  type LaterMemberInboxSession,
+} from "@fungi.computer/agar/inbox";
 import { Alert } from "@fungi.computer/caps/components/alert";
 import { CardTitle } from "@fungi.computer/caps/components/card";
 import { billingAction, openBilling, usageNotice } from "./admission-link.js";
@@ -91,7 +94,6 @@ import {
   claimSetupPrompt,
   setupPromptToResend,
   setupAwaitsPrompt,
-  setupPromptText,
 } from "./setup-prompt.js";
 import {
   agentTurns,
@@ -1635,7 +1637,7 @@ function ConnectedInbox({
     measuredDesktop,
   ]);
   // A Team's first conversation is its setup: the Agent opens it by asking its
-  // first question, as if the person had chosen "Set me up". The host's setup
+  // first question, as if the person had sent `setupPromptText`. The host's setup
   // facts can arrive after the conversation starts, so this waits for them and
   // sends once they say setup is pending; only an owner can claim the Team's
   // one prompt (see claimSetupPrompt), so a member who may not run setup, a

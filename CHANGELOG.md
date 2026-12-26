@@ -1,5 +1,30 @@
 # @fungi.computer/grove
 
+## 0.47.0
+
+### Minor Changes
+
+- Changes since 0.46.1:
+
+  - fix(approvals): tell a visitor's Agent that sent work did not finish
+  - fix(approvals): keep asking a pending app method until it settles
+  - feat(grove): open a new team's first conversation with something to make
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.53.0
+  - @fungi.computer/approvals@0.7.3
+  - @fungi.computer/parakeet@0.30.2
+  - @fungi.computer/shiitake-extensions@0.18.3
+  - @fungi.computer/agar-browser@0.5.3
+  - @fungi.computer/knapsack@0.6.10
+  - @fungi.computer/session-wire@0.1.2
+  - @fungi.computer/shiitake@0.31.2
+
 ## 0.46.1
 
 ### Patch Changes

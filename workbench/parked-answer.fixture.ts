@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { setupPromptText } from "@fungi.computer/agar/inbox";
 import { createSessionClient } from "@fungi.computer/session-wire";
 import { decodeClientSessionCommandRequest } from "@fungi.computer/session-wire/client-boundary";
 import { eventSourceFor } from "@fungi.computer/parakeet/conversation-opening";
@@ -34,6 +35,29 @@ const question = {
     { label: "Plan a project", description: "Start with a project." },
   ],
 };
+/** A new Team's first card, as the starter's setup-fungi skill words it. */
+const setupQuestion = {
+  id: "first_thing",
+  header: "First thing",
+  question: "What are we making first?",
+  options: [
+    {
+      label: "Make a meme",
+      description: "Tap and I'll pick something dumb, or type who it's about.",
+    },
+    {
+      label: "Make a theme song",
+      description: "30 seconds. For you, your dog, your group chat.",
+    },
+    {
+      label: "Make a weird little website",
+      description: "One page with its own link.",
+    },
+    { label: "Surprise me", description: "I'll make something. You judge it." },
+  ],
+};
+const setupLine =
+  "You bring the dumb idea, I've got the hands. What are we making first?";
 const input = z.object({
   stage: z.string().optional(),
   answer: z.unknown().optional(),
@@ -93,10 +117,11 @@ export function parkedAnswerSession(
       ],
     },
   });
+  const asked = setup ? setupQuestion : question;
   const answeredOutcome = {
     askId: "ask-1",
     status: "answered" as const,
-    answers: { purpose: { selected: ["Explore together"] } },
+    answers: { [asked.id]: { selected: [asked.options[0].label] } },
   };
   const closedOutcome = live
     ? { ...answeredOutcome, toolCallId: "setup-tool" }
@@ -118,7 +143,7 @@ export function parkedAnswerSession(
               {
                 askId: "ask-1",
                 toolCallId: "setup-tool",
-                questions: [question],
+                questions: [asked],
                 status: live ? "live" : "parked",
                 createdAt: 1,
                 expiresAt: null,
@@ -164,7 +189,7 @@ export function parkedAnswerSession(
         id: "ask-1",
         extensionId: "botanical-session-question",
         kind: "question",
-        summary: question.question,
+        summary: asked.question,
         since: 1,
       },
     ],
@@ -173,13 +198,15 @@ export function parkedAnswerSession(
         id: "setup-user",
         sequence: 1,
         commandId: "setup",
-        value: { role: "user", content: "Set me up", timestamp: 1 },
+        value: { role: "user", content: setupPromptText, timestamp: 1 },
       },
       {
         ...assistant(
           "setup",
           2,
-          "First I would like to know what brings you here.",
+          setup
+            ? setupLine
+            : "First I would like to know what brings you here.",
           true,
         ),
         commandId: "setup",
@@ -324,12 +351,17 @@ export function parkedAnswerSession(
             type: "prompt",
             prompt: {
               type: "decision",
-              message: question.question,
-              options: question.options.map(({ label, description }) => ({
+              message: asked.question,
+              options: asked.options.map(({ label, description }) => ({
                 label,
                 value: label,
                 description,
               })),
+              other: {
+                label: "Other…",
+                placeholder: "Write your own answer",
+                maxLength: 4_000,
+              },
             },
             next: { arguments: { stage: "decision" }, answer: "answer" },
           });
@@ -402,7 +434,11 @@ export function parkedAnswerSession(
       if (decoded._tag === "Failure")
         throw new Error("Invalid fixture Session command");
       const command = decoded.success.command;
-      if (setup && command.type === "prompt" && command.text === "Set me up") {
+      if (
+        setup &&
+        command.type === "prompt" &&
+        command.text === setupPromptText
+      ) {
         const accepted = await base.command(command);
         if (!activated) {
           const admitted = await base.read();
@@ -425,12 +461,7 @@ export function parkedAnswerSession(
               terminals: [],
               messages: [
                 user,
-                assistant(
-                  "setup",
-                  user.sequence + 1,
-                  "First I would like to know what brings you here.",
-                  true,
-                ),
+                assistant("setup", user.sequence + 1, setupLine, true),
               ],
               extensions: slots(false),
               activity: running,

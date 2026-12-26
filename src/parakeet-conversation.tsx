@@ -21,6 +21,7 @@ import {
   useTimeline,
   type ParakeetSession,
   type ParakeetToolItem,
+  type ParakeetUserMessageItem,
 } from "@fungi.computer/parakeet";
 import type { AppRoot, AppUnsavedText, SetupState } from "@fungi.computer/agar";
 import { queryKeys } from "@fungi.computer/agar/query";
@@ -44,6 +45,7 @@ import {
   claimsCollectedPictures,
   claimsPrintsPanel,
   ImageResultCard,
+  SavedMediaCard,
 } from "./image-result-card.js";
 import { ApprovalOwners } from "./approval-owners.js";
 import { PageCards } from "./page-card.js";
@@ -413,6 +415,17 @@ export function ParakeetConversation({
     },
     [ui, capabilities],
   );
+  const renderUserAttachment = useCallback(
+    (item: ParakeetUserMessageItem) =>
+      ui && item.media ? (
+        <SavedMediaCard
+          media={item.media}
+          capabilities={capabilities}
+          ui={ui}
+        />
+      ) : null,
+    [ui, capabilities],
+  );
   const claimsToolMedia = useCallback(
     (item: ParakeetToolItem) =>
       claimsCollectedPictures(item) ||
@@ -477,6 +490,7 @@ export function ParakeetConversation({
             renderAssistantAttachment={renderAssistantAttachment}
             formatAssistantText={gameShareDisplayText}
             renderToolActions={renderToolActions}
+            renderUserAttachment={renderUserAttachment}
             claimsToolMedia={claimsToolMedia}
             onAgentRenamed={onAgentRenamed}
           />

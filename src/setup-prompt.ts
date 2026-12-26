@@ -5,13 +5,6 @@ import { AppStorageError, type AppStorage } from "@fungi.computer/agar/storage";
 /** The Team storage key Grove declares for the one setup prompt it sends. */
 export const setupPromptStorageKey = "setup-prompt";
 
-/**
- * What a new Team's first conversation says for the person. Short on purpose:
- * it is the first bubble and the Inbox title. The starter Agent's setup-fungi
- * skill holds the interview, plan and approval script.
- */
-export const setupPromptText = "Set me up";
-
 const decodeClaim = Schema.decodeUnknownSync(
   Schema.Struct({
     requestId: Schema.NonEmptyString,

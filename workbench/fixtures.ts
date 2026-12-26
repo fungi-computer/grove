@@ -41,7 +41,10 @@ import {
   authorMeta,
   type AppAgent,
 } from "@fungi.computer/agar/agents";
-import type { MemberInboxSession } from "@fungi.computer/agar/inbox";
+import {
+  setupPromptText,
+  type MemberInboxSession,
+} from "@fungi.computer/agar/inbox";
 import {
   channelsRead,
   channelsPersonalManage,
@@ -1327,9 +1330,9 @@ function previewSession(
     return Promise.resolve({ status: "accepted", commandId });
   }
 
-  /** What the starter Agent asks first when a new Team's setup begins. */
-  const setupQuestion =
-    "Hi, I'm Shiitake. Let's get you set up. First question: what will you mostly use Fungi for? Building apps, making images or video, or working on code?";
+  /** What the starter Agent says first when a new Team's setup begins. */
+  const setupLine =
+    "You bring the dumb idea, I've got the hands. What are we making first?";
   const firstReply = {
     id: "first-reply",
     sequence: 1,
@@ -1455,8 +1458,8 @@ function previewSession(
                 {
                   type: "text",
                   text:
-                    scenario === "starter" && input.text === "Set me up"
-                      ? setupQuestion
+                    scenario === "starter" && input.text === setupPromptText
+                      ? setupLine
                       : `Local reply ${String(sequence)}.`,
                 },
               ],

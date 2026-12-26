@@ -2,7 +2,10 @@ import { failureMessage } from "@fungi.computer/agar/errors";
 import { Button } from "@fungi.computer/caps/components/button";
 import type { AppRoot, CapabilityDirectory } from "@fungi.computer/agar";
 import { openApp } from "@fungi.computer/agar/apps";
-import type { ParakeetToolItem } from "@fungi.computer/parakeet";
+import type {
+  ParakeetToolItem,
+  ParakeetUserMessageItem,
+} from "@fungi.computer/parakeet";
 import { useState } from "react";
 import { showConversationToast } from "./conversation-toast.js";
 import { returnedValues } from "./returned-values.js";
@@ -91,9 +94,12 @@ function PictureStrip({
 function PrintsResultAction({
   printId,
   pictures,
+  name,
   capabilities,
   ui,
 }: {
+  /** The saved file's name, when the row is all there is to show. */
+  name?: string;
   printId: string;
   pictures: readonly { data: string; mimeType: string }[];
   capabilities: CapabilityDirectory;
@@ -132,6 +138,7 @@ function PrintsResultAction({
           style={{ maxHeight: 320 }}
         />
       ))}
+      {name === undefined ? null : <span className="text-sm">{name}</span>}
       <Button
         variant="outline"
         size="sm"
@@ -143,6 +150,34 @@ function PrintsResultAction({
         Open in Prints
       </Button>
     </div>
+  );
+}
+
+/**
+ * The file a settled approval update saved: its name and, when Prints keeps it,
+ * the way to open it there. Grove has no audio or video player, so a song or a
+ * clip is this row and never a broken picture.
+ */
+export function SavedMediaCard({
+  media,
+  capabilities,
+  ui,
+}: {
+  media: NonNullable<ParakeetUserMessageItem["media"]>;
+  capabilities?: CapabilityDirectory | undefined;
+  ui: AppRoot["ui"];
+}): React.JSX.Element {
+  const name = media.path.slice(media.path.lastIndexOf("/") + 1);
+  return media.printId !== undefined && capabilities ? (
+    <PrintsResultAction
+      capabilities={capabilities}
+      name={name}
+      pictures={[]}
+      printId={media.printId}
+      ui={ui}
+    />
+  ) : (
+    <div className="px-3 py-2 text-sm">{name}</div>
   );
 }
 
