@@ -1,5 +1,27 @@
 # @fungi.computer/grove
 
+## 0.49.2
+
+### Patch Changes
+
+- Changes since 0.49.1:
+
+  - fix(parakeet): name the default model plainly and hold the row still
+  - fix(parakeet): keep the message box while a question waits
+  - fix(grove): name the default model before any reply
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.57.0
+  - @fungi.computer/approvals@0.8.0
+  - @fungi.computer/parakeet@0.33.0
+  - @fungi.computer/agar-browser@0.5.9
+  - @fungi.computer/knapsack@0.6.16
+  - @fungi.computer/session-wire@0.2.2
+  - @fungi.computer/shiitake@0.33.2
+  - @fungi.computer/shiitake-extensions@0.20.1
+
 ## 0.49.1
 
 ### Patch Changes

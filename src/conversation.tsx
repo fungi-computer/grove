@@ -168,6 +168,10 @@ export function Conversation({
   );
   const effectiveModel =
     modelState?.session === session ? modelState.model : undefined;
+  const readDefaultModel = useCallback(
+    () => session.modelPreference.read({ effective: true }),
+    [session],
+  );
   const [offered, setOffered] = useState<AgentModelList>();
   const chooseModel = useCallback(
     async (model: ModelPreference) => {
@@ -211,6 +215,7 @@ export function Conversation({
         <Suspense fallback={loading ?? <HeadLoading agent={loadingAgent} />}>
           <ParakeetConversation
             session={session}
+            readDefaultModel={readDefaultModel}
             effectiveModel={effectiveModel}
             offeredModels={offered}
             chooseModel={chooseModel}

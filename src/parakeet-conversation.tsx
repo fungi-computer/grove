@@ -17,6 +17,7 @@ import {
   ParakeetProvider,
   ParakeetView,
   useComposer,
+  useStatus,
   useTimeline,
   type ParakeetSession,
   type ParakeetToolItem,
@@ -289,8 +290,46 @@ export function hostFactsFor(
   };
 }
 
+/**
+ * Before any model has replied, the composer names what this Agent would run.
+ * Reading that acquires a model, so only a chat with no reply and no saved
+ * choice asks. A refused read (no credit yet) leaves the plain "Model" button.
+ */
+function DefaultModel({
+  read,
+  chosen,
+  onModel,
+}: Readonly<{
+  read: () => Promise<ModelPreference | null>;
+  chosen: boolean;
+  onModel: (model: ModelPreference | undefined) => void;
+}>) {
+  const { observation } = useStatus();
+  const { model } = useTimeline();
+  const needed =
+    !chosen && observation.status === "live" && model === undefined;
+  useEffect(() => {
+    if (!needed) return;
+    let current = true;
+    read().then(
+      (effective) => {
+        if (current) onModel(effective ?? undefined);
+      },
+      (cause: unknown) => {
+        console.error("Grove could not read the default model", cause);
+      },
+    );
+    return () => {
+      current = false;
+      onModel(undefined);
+    };
+  }, [needed, read, onModel]);
+  return null;
+}
+
 export function ParakeetConversation({
   session,
+  readDefaultModel,
   effectiveModel,
   offeredModels,
   chooseModel,
@@ -308,6 +347,8 @@ export function ParakeetConversation({
   loading,
 }: {
   session: ParakeetSession;
+  /** What this Agent would run here without a saved choice. */
+  readDefaultModel?: (() => Promise<ModelPreference | null>) | undefined;
   effectiveModel?: ModelPreference | null | undefined;
   /** The models this Agent may use, so the composer names one as the picker does. */
   offeredModels?: AgentModelList | undefined;
@@ -337,11 +378,23 @@ export function ParakeetConversation({
 }): React.JSX.Element {
   const ui = connection?.ui ?? null;
   const capabilities = connection?.capabilities;
+  const [defaultModel, setDefaultModel] = useState<{
+    session: ParakeetSession;
+    model: ModelPreference | undefined;
+  }>();
+  const onDefaultModel = useCallback(
+    (model: ModelPreference | undefined) => {
+      setDefaultModel({ session, model });
+    },
+    [session],
+  );
   // What the host knows, so the conversation can speak plainly before a run fails.
   const hostFacts = useMemo(
     () => ({
       ...hostFactsFor(models, connection),
       model: effectiveModel,
+      defaultModel:
+        defaultModel?.session === session ? defaultModel.model : undefined,
       models: offeredModels,
       chooseModel:
         chooseModel === undefined
@@ -355,7 +408,16 @@ export function ParakeetConversation({
                 throw cause;
               }),
     }),
-    [models, connection, ui, effectiveModel, offeredModels, chooseModel],
+    [
+      models,
+      connection,
+      ui,
+      effectiveModel,
+      defaultModel,
+      session,
+      offeredModels,
+      chooseModel,
+    ],
   );
   const onLink = useCallback(
     (href: string) => openAdmissionLink(ui, href),
@@ -412,6 +474,13 @@ export function ParakeetConversation({
       authorOf={messageDisplayAuthor}
       onToast={onToast}
     >
+      {readDefaultModel === undefined ? null : (
+        <DefaultModel
+          read={readDefaultModel}
+          chosen={effectiveModel !== undefined}
+          onModel={onDefaultModel}
+        />
+      )}
       <ComposeDraft
         key={JSON.stringify([draftIdentity.agentId, draftIdentity.sessionId])}
         identity={draftIdentity}

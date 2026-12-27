@@ -392,7 +392,7 @@ function previewSession(
   const catalogReply = scenario === "inbox" && sessionId === "gardener-1";
   // The fake host owns its default just as the real acquisition owner does.
   const inheritedModel: ModelPreference =
-    scenario === "model-picker"
+    scenario === "model-picker" || scenario === "starter"
       ? { providerId: "@fungi", modelId: "openai/gpt-6-luna" }
       : catalogReply
         ? {
