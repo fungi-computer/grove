@@ -44,7 +44,6 @@ export type InboxServices = Readonly<{
     composeDraft: Readonly<{
       requestId: string;
       text: string;
-      send?: boolean;
     }> | null,
     onOpen: (target: NonNullable<RowV1["open"]>) => void,
   ) => React.ReactNode;
@@ -118,7 +117,6 @@ export function Conversation({
   models,
   autoFocus,
   focusRequest,
-  empty,
   opening = false,
   label = "Conversation",
   loadingAgent,
@@ -138,15 +136,12 @@ export function Conversation({
   autoFocus?: boolean | undefined;
   /** A new value moves the caret into the composer again, even when open. */
   focusRequest?: string | undefined;
-  /** What an empty conversation shows; absent, Parakeet's quiet prompt. */
-  empty?: React.ReactNode;
   commands: ParakeetCommandRuntime;
   open: OpenConversation;
   renderConversation?: InboxServices["renderConversation"];
   composeDraft: Readonly<{
     requestId: string;
     text: string;
-    send?: boolean;
   }> | null;
   onPrefilled: () => void;
   /** The draft has loaded and the destination composer can be shown. */
@@ -229,7 +224,6 @@ export function Conversation({
             models={models}
             autoFocus={autoFocus}
             focusRequest={focusRequest}
-            empty={empty}
             loading={loading}
             agentName={agentName}
           />

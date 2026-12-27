@@ -12,18 +12,12 @@ import {
   issueIndexRead,
   type AppIssueIndexHandle,
 } from "@fungi.computer/agar/issues";
-import {
-  appStorage,
-  AppStorageError,
-  type AppStorage,
-} from "@fungi.computer/agar/storage";
+import { appStorage, type AppStorage } from "@fungi.computer/agar/storage";
 import { appsOpen, type AppOpenInput } from "@fungi.computer/agar/apps";
 import { InboxApp } from "../src/inbox.js";
 import type { GroveLayout } from "../src/grove-layout.js";
 import {
-  admittedPrompts,
   createGroveFixture,
-  promptAttempts,
   type GroveScenario,
   publishedGameFixture,
 } from "./fixtures.js";
@@ -671,24 +665,10 @@ export function UnfundedTeam() {
   );
 }
 
-/**
- * A new Team's Grove open in two frames at once (two tabs, or two devices): the
- * same Agent, Sessions and storage. `member` makes the second frame a member
- * who may not run setup. The setup prompt must reach the Agent once.
- */
-function SetupFrames({
-  member = false,
-  preclaimed = false,
-  single = false,
-}: {
-  member?: boolean;
-  /** One frame only, as a person has Grove open on a new Team. */
-  single?: boolean;
-  /** The claim was made for the first conversation, then the page reloaded before the prompt went out. */
-  preclaimed?: boolean;
-}) {
-  const [fixture] = useState(() => {
-    const created = createGroveFixture(
+/** One Grove frame on a new Team: the window the staging journey drives. */
+export function SetupOneFrame() {
+  const [fixture] = useState(() =>
+    createGroveFixture(
       "starter",
       null,
       [],
@@ -697,128 +677,41 @@ function SetupFrames({
       false,
       undefined,
       true,
-    );
-    if (preclaimed)
-      void created.storage.claim({
-        key: "setup-prompt",
-        scope: "team",
-        value: {
-          requestId: "claimed-before-reload",
-          sessionId: "shiitake-new",
-        },
-      });
-    return created;
-  });
+    ),
+  );
   const [generation, setGeneration] = useState(0);
   // The host's status bar, where a narrow window's way back to the list lives.
   const { status, bar } = useWorkbenchStatusBar();
   const statusRef = useRef(status);
   statusRef.current = status;
-  const first = useRef<HTMLDivElement>(null);
-  const second = useRef<HTMLDivElement>(null);
-  const [sent, setSent] = useState(admittedPrompts.length);
-  const [attempts, setAttempts] = useState(promptAttempts.length);
+  const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    admittedPrompts.length = 0;
-    promptAttempts.length = 0;
-    setSent(0);
-    setAttempts(0);
-  }, []);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setSent(admittedPrompts.length);
-      setAttempts(promptAttempts.length);
-    }, 100);
-    return () => {
-      clearInterval(timer);
+    if (!root.current || !fixture.connection) throw new Error("Missing frame");
+    const connection: AppRoot = {
+      ...fixture.connection,
+      ui: { ...fixture.connection.ui, ...statusRef.current },
     };
-  }, []);
-  useEffect(() => {
-    const mount = (element: HTMLDivElement | null, asMember: boolean) => {
-      if (!element || !fixture.connection) throw new Error("Missing frame");
-      const base = fixture.connection;
-      const storage: AppStorage = asMember
-        ? {
-            ...fixture.storage,
-            claim: (input) =>
-              input.scope === "team"
-                ? Promise.reject(new AppStorageError("owner_required"))
-                : fixture.storage.claim(input),
-          }
-        : fixture.storage;
-      const registry = createCapabilityRegistry();
-      registry.provide(appStorage, storage);
-      const connection: AppRoot = {
-        ...base,
-        ui: { ...base.ui, ...statusRef.current },
-        capabilities: {
-          version: base.capabilities.version,
-          subscribe: (listener) => base.capabilities.subscribe(listener),
-          has: (contract) =>
-            registry.has(contract) || base.capabilities.has(contract),
-          require: (contract) =>
-            registry.has(contract)
-              ? registry.require(contract)
-              : base.capabilities.require(contract),
-        },
-      };
-      return mountApp(
-        element,
-        { name: "Grove", queryClient: createQueryClient() },
-        () => <InboxApp {...fixture} connection={connection} />,
-      );
-    };
-    const stops = [
-      mount(first.current, false),
-      ...(single ? [] : [mount(second.current, member)]),
-    ];
-    return () => {
-      for (const stop of stops) stop();
-    };
-  }, [fixture, member, generation, single]);
-  const deleteAll = async () => {
-    const client = fixture.services.createClient({
-      baseUrl: "https://grove-preview.invalid/shiitake",
-      fetch: () => Promise.reject(new Error("Local Agent must not fetch")),
-    });
-    await client.deleteSession("shiitake-new");
-    setGeneration((value) => value + 1);
-  };
+    return mountApp(
+      root.current,
+      { name: "Grove", queryClient: createQueryClient() },
+      () => <InboxApp {...fixture} connection={connection} />,
+    );
+  }, [fixture, generation]);
   return (
     <div className="flex h-[calc(100dvh-2*var(--spacing-xl))] min-h-96 flex-col gap-md">
-      <output aria-label="Setup prompts sent" data-prompts={sent}>
-        {sent}
-      </output>
-      <output aria-label="Setup prompt requests" data-attempts={attempts}>
-        {attempts}
-      </output>
       <button
         type="button"
         onClick={() => {
           setGeneration((value) => value + 1);
         }}
       >
-        Reload frames
+        Reload frame
       </button>
-      <button type="button" onClick={() => void deleteAll()}>
-        Delete every conversation and reload
-      </button>
-      <div className="flex min-h-0 flex-1 gap-md">
-        <div className="min-w-0 flex-1" data-frame="first" ref={first} />
-        {single ? null : (
-          <div className="min-w-0 flex-1" data-frame="second" ref={second} />
-        )}
-      </div>
-      {single ? bar : null}
+      <div className="min-h-0 flex-1" data-frame="first" ref={root} />
+      {bar}
     </div>
   );
 }
-export const SetupTwoFrames = () => <SetupFrames />;
-/** One Grove frame on a new Team: the window the staging journey drives. */
-export const SetupOneFrame = () => <SetupFrames single />;
-export const SetupOwnerAndMember = () => <SetupFrames member />;
-/** The claim was made, then the page reloaded before the prompt was sent. */
-export const SetupClaimedBeforeSend = () => <SetupFrames preclaimed />;
 
 export const ConversationCompacting = () => (
   <Conversation scenario="conversation-compacting" sessionId="gardener-0" />

@@ -51,7 +51,6 @@ export type TargetedDraft = Readonly<{
   requestId: string;
   text: string;
   target?: ConversationTarget | undefined;
-  send?: boolean;
 }>;
 
 /** The draft the open conversation may take, or null when it is for another. */

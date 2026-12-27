@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { setupPromptText } from "@fungi.computer/agar/inbox";
 import { createSessionClient } from "@fungi.computer/session-wire";
 import { decodeClientSessionCommandRequest } from "@fungi.computer/session-wire/client-boundary";
 import { eventSourceFor } from "@fungi.computer/parakeet/conversation-opening";
@@ -17,6 +16,7 @@ import {
   sessionSnapshot,
   sessionFrame,
 } from "../../../packages/parakeet/test/fixtures/session.fixture.js";
+import { setupOpener } from "./setup-opener.fixture.js";
 
 const usage = {
   input: 0,
@@ -35,29 +35,19 @@ const question = {
     { label: "Plan a project", description: "Start with a project." },
   ],
 };
-/** A new Team's first card, as the starter's setup-fungi skill words it. */
+/** Setup's one question card: the name offer, after the first result. */
 const setupQuestion = {
-  id: "first_thing",
-  header: "First thing",
-  question: "What are we making first?",
+  id: "agent_name",
+  header: "Name",
+  question: "Choose a name for me",
   options: [
-    {
-      label: "Make a meme",
-      description: "Tap and I'll pick something dumb, or type who it's about.",
-    },
-    {
-      label: "Make a theme song",
-      description: "30 seconds. For you, your dog, your group chat.",
-    },
-    {
-      label: "Make a weird little website",
-      description: "One page with its own link.",
-    },
-    { label: "Surprise me", description: "I'll make something. You judge it." },
+    { label: "Keep Shiitake", description: "Keep my current name." },
+    { label: "Sketch", description: "Use this name." },
+    { label: "Biscuit", description: "Use this name." },
   ],
 };
 const setupLine =
-  "You bring the dumb idea, I've got the hands. What are we making first?";
+  "I made your picture and saved how you like to work. One last thing.";
 const input = z.object({
   stage: z.string().optional(),
   answer: z.unknown().optional(),
@@ -126,7 +116,32 @@ export function parkedAnswerSession(
   const closedOutcome = live
     ? { ...answeredOutcome, toolCallId: "setup-tool" }
     : answeredOutcome;
-  const slots = (answered: boolean) => ({
+  const goalStartedAt = Date.now();
+  /** The Hub's own setup goal, live for as long as setup is under way. */
+  const setupGoal = {
+    "botanical-session-goal": {
+      status: "running" as const,
+      revision: "sha256:setup-goal",
+      catalog: {
+        protocol: "whistle.catalog/v1",
+        commands: [{ id: "goal", title: "Goal", category: "Conversation" }],
+      },
+      value: {
+        goal: {
+          kind: "setup",
+          revision: "run:setup",
+          objective: "Finish this Team's first conversation",
+          label: "Setup",
+          state: "active",
+          startedAt: goalStartedAt,
+          pauseCause: null,
+        },
+        ended: [],
+        omitted: 0,
+      },
+    },
+  };
+  const questionSlot = (answered: boolean) => ({
     "botanical-session-question": {
       status: "running" as const,
       revision: `sha256:${answered ? "answered" : "open"}`,
@@ -153,6 +168,10 @@ export function parkedAnswerSession(
       },
     },
   });
+  const slots = (answered: boolean): SessionSnapshot["extensions"] =>
+    setup
+      ? { ...questionSlot(answered), ...setupGoal }
+      : questionSlot(answered);
   const result = (
     id: string,
     sequence: number,
@@ -198,7 +217,7 @@ export function parkedAnswerSession(
         id: "setup-user",
         sequence: 1,
         commandId: "setup",
-        value: { role: "user", content: setupPromptText, timestamp: 1 },
+        value: { role: "user", content: "Hello", timestamp: 1 },
       },
       {
         ...assistant(
@@ -217,7 +236,12 @@ export function parkedAnswerSession(
     ],
   });
   const questionAttention = snapshot.attention;
-  if (setup) snapshot = sessionSnapshot({ sessionId, activity: idleActivity });
+  if (setup)
+    snapshot = sessionSnapshot({
+      sessionId,
+      activity: idleActivity,
+      messages: [setupOpener],
+    });
   let activated = setup === undefined;
   let decisionPending = false;
   let releaseDecision: (() => void) | undefined;
@@ -370,7 +394,7 @@ export function parkedAnswerSession(
         decisionPending = false;
         answered = true;
         const messages: SessionMessage[] = live
-          ? [result("answer-result", 3, "setup-tool")]
+          ? [result("answer-result", 4, "setup-tool")]
           : [
               {
                 id: "answer-user",
@@ -434,11 +458,7 @@ export function parkedAnswerSession(
       if (decoded._tag === "Failure")
         throw new Error("Invalid fixture Session command");
       const command = decoded.success.command;
-      if (
-        setup &&
-        command.type === "prompt" &&
-        command.text === setupPromptText
-      ) {
+      if (setup && command.type === "prompt") {
         const accepted = await base.command(command);
         if (!activated) {
           const admitted = await base.read();
@@ -448,7 +468,9 @@ export function parkedAnswerSession(
               message.value.role === "user",
           );
           if (!user)
-            throw new Error("Accepted setup prompt has no native user message");
+            throw new Error(
+              "The person's first reply has no native user message",
+            );
           activated = true;
           commandId = accepted.commandId;
           running = runningActivity({ queue: { state: "running", commandId } });

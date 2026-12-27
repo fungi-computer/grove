@@ -10,7 +10,7 @@ import "@fungi.computer/parakeet/styles.css";
 
 export default { title: "Setup question" };
 
-/** A fresh Team admits its own setup prompt before the native question arrives. */
+/** A new Team's Agent speaks first; setup's one card follows the person's reply. */
 export function FreshTeam() {
   const [fixture] = useState(() => {
     admittedPrompts.length = 0;
