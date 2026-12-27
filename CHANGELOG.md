@@ -1,5 +1,34 @@
 # @fungi.computer/grove
 
+## 0.48.0
+
+### Minor Changes
+
+- Changes since 0.47.3:
+
+  - fix(parakeet): keep both model tags on a phone
+  - fix(parakeet): keep the model picker within a phone's width
+  - feat(hub): offer DeepSeek V4.1 Flash as the one recommended open model
+  - fix(hub): finish the longer model list's rows, proofs and tags
+  - feat(hub): more models from Fungi, each with a brain level, open models
+    recommended
+  - feat(parakeet): give every model a four-level brain
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/parakeet@0.31.0
+  - @fungi.computer/shiitake@0.32.0
+  - @fungi.computer/whistle@0.8.0
+  - @fungi.computer/shiitake-extensions@0.18.7
+  - @fungi.computer/agar@0.54.2
+  - @fungi.computer/agar-browser@0.5.6
+  - @fungi.computer/caps@0.28.1
+  - @fungi.computer/knapsack@0.6.13
+  - @fungi.computer/session-wire@0.1.5
+
 ## 0.47.3
 
 ### Patch Changes
