@@ -2020,19 +2020,25 @@ export function createGroveFixture(
               );
             return Promise.resolve(
               Response.json(
-                [
-                  ["openai/gpt-4.1", "GPT-4.1", 2, 8],
-                  ["openai/gpt-4o", "GPT-4o", 2.5, 10],
-                  ["openai/gpt-5.4", "GPT-5.4", 1.25, 10],
-                  ["openai/gpt-5.5", "GPT-5.5", 1.25, 10],
-                  ["openai/gpt-5.6-sol", "GPT-5.6 Sol", 5, 20],
-                  ["openai/gpt-6-luna", "GPT-6 Luna", 0.25, 2],
-                  ["openai/gpt-6.1-sol", "GPT-6.1 Sol", 5, 25],
-                  ["openai/gpt-6.1-terra", "GPT-6.1 Terra", 2, 10],
-                  ["openai/gpt-6.2-astra", "GPT-6.2 Astra", 3, 12],
-                  ["openai/gpt-6.2-sol", "GPT-6.2 Sol", 5, 25],
-                  ["openai/gpt-6.3-astra", "GPT-6.3 Astra", 8, 40],
-                ].map(([id, name, input, output]) => ({
+                // The Hub's own list, with the prices the Team pays.
+                (
+                  [
+                    ["openai/gpt-6-luna", "GPT-6 Luna", 0.115, 0.575],
+                    ["openai/gpt-6-sol", "GPT-6 Sol", 2.3, 11.5],
+                    ["openai/gpt-6.2-sol", "GPT-6.2 Sol", 2.3, 11.5],
+                    ["openai/gpt-6.1-terra", "GPT-6.1 Terra", 1.15, 5.75],
+                    ["openai/gpt-6.3-astra", "GPT-6.3 Astra", 9.2, 46],
+                    ["openai/gpt-6.2-astra", "GPT-6.2 Astra", 9.2, 46],
+                    ["moonshotai/kimi-k3", "Kimi K3", 3.45, 17.25, "open"],
+                    [
+                      "workers-ai/@cf/deepseek-ai/deepseek-v4.1-flash-1214",
+                      "DeepSeek V4.1 Flash",
+                      0.345,
+                      1.38,
+                      "recommended",
+                    ],
+                  ] as const
+                ).map(([id, name, input, output, open]) => ({
                   providerId: "@fungi",
                   providerName: "Fungi",
                   id,
@@ -2040,6 +2046,8 @@ export function createGroveFixture(
                   name,
                   reasoning: ["low", "high"],
                   cost: { input, output },
+                  ...(open && { open: true }),
+                  ...(open === "recommended" && { recommended: true }),
                 })),
               ),
             );
