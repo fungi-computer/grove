@@ -1,5 +1,37 @@
 # @fungi.computer/grove
 
+## 0.49.0
+
+### Minor Changes
+
+- Changes since 0.48.0:
+
+  - fix(shiitake-extensions): keep the setup goal out of the conversation
+  - feat(hub): offer GLM-5.3, Qwen3.8 27B, Gemma 4 and gpt-oss-120b
+  - feat(hub): hold MiniMax M4 out of the picker until its supplier line is
+    approved
+  - feat(fungi): offer Kimi K3.1 Pro and MiniMax M4
+  - feat(hub): open a new Team's first chat with one question
+  - feat(shiitake): let a host open a conversation as the Agent
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.55.0
+  - @fungi.computer/gills@0.4.3
+  - @fungi.computer/knapsack@0.6.14
+  - @fungi.computer/parakeet@0.32.0
+  - @fungi.computer/session-wire@0.2.0
+  - @fungi.computer/shiitake-extensions@0.19.0
+  - @fungi.computer/shiitake@0.33.0
+  - @fungi.computer/agar-browser@0.5.7
+
 ## 0.48.0
 
 ### Minor Changes

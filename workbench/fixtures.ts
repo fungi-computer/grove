@@ -41,10 +41,8 @@ import {
   authorMeta,
   type AppAgent,
 } from "@fungi.computer/agar/agents";
-import {
-  setupPromptText,
-  type MemberInboxSession,
-} from "@fungi.computer/agar/inbox";
+import type { MemberInboxSession } from "@fungi.computer/agar/inbox";
+import { setupOpener } from "./setup-opener.fixture.js";
 import {
   channelsRead,
   channelsPersonalManage,
@@ -435,7 +433,10 @@ function previewSession(
     hasMore: false,
     messages:
       scenario === "conversation-empty" || scenario === "starter"
-        ? []
+        ? // Only the Team's first conversation opens with the Agent's own line.
+          scenario === "starter" && sessionId === "shiitake-new"
+          ? [setupOpener]
+          : []
         : [
             {
               id: "preview-user",
@@ -1330,9 +1331,6 @@ function previewSession(
     return Promise.resolve({ status: "accepted", commandId });
   }
 
-  /** What the starter Agent says first when a new Team's setup begins. */
-  const setupLine =
-    "You bring the dumb idea, I've got the hands. What are we making first?";
   const firstReply = {
     id: "first-reply",
     sequence: 1,
@@ -1359,11 +1357,6 @@ function previewSession(
   function replyInInbox(input: PromptCommand): Promise<Accepted> {
     if (withdrawnRequests.has(input.requestId))
       return Promise.reject(new Error("Request was withdrawn"));
-    promptAttempts.push({
-      sessionId,
-      requestId: input.requestId,
-      text: input.text,
-    });
     // The Agent admits one request ID once: a repeat of the same work is the
     // command it made, and a repeat that differs (other text, images or
     // delivery) is refused as a conflict, as Shiitake's `sameAcceptedWork` does.
@@ -1394,8 +1387,10 @@ function previewSession(
     });
     // A new Team's first conversation is empty, so its reply is the plain one.
     const reply =
-      snapshot.messages.find((message) => message.value.role === "assistant") ??
-      firstReply;
+      snapshot.messages.find(
+        (message) =>
+          message.value.role === "assistant" && message.id !== setupOpener.id,
+      ) ?? firstReply;
     if (reply.value.role !== "assistant")
       throw new Error("Stable inbox fixture needs an assistant reply");
     const workId = `preview-${input.requestId}`;
@@ -1455,13 +1450,7 @@ function previewSession(
             value: {
               ...reply.value,
               content: [
-                {
-                  type: "text",
-                  text:
-                    scenario === "starter" && input.text === setupPromptText
-                      ? setupLine
-                      : `Local reply ${String(sequence)}.`,
-                },
+                { type: "text", text: `Local reply ${String(sequence)}.` },
               ],
               timestamp: Date.now(),
             },
@@ -1615,13 +1604,6 @@ function previewSession(
 /** Only the existing directory/transport seam is substituted. All inbox UI is production. */
 /** Every prompt the preview Agent admitted, once per request ID, for proofs that count them. */
 export const admittedPrompts: {
-  sessionId: string;
-  requestId: string;
-  text: string;
-}[] = [];
-
-/** Every prompt request the preview Agent received, repeats and refusals included. */
-export const promptAttempts: {
   sessionId: string;
   requestId: string;
   text: string;
@@ -2036,6 +2018,41 @@ export function createGroveFixture(
                       0.345,
                       1.38,
                       "recommended",
+                    ],
+                    [
+                      "moonshotai/kimi-k3.1-pro",
+                      "Kimi K3.1 Pro",
+                      2.3,
+                      11.5,
+                      "open",
+                    ],
+                    [
+                      "workers-ai/@cf/zai-org/glm-5.3",
+                      "GLM-5.3",
+                      1.61,
+                      5.06,
+                      "open",
+                    ],
+                    [
+                      "workers-ai/@cf/qwen/qwen3.8-27b",
+                      "Qwen3.8 27B",
+                      0.5175,
+                      3.68,
+                      "open",
+                    ],
+                    [
+                      "workers-ai/@cf/google/gemma-4-26b-a4b-it",
+                      "Gemma 4 26B",
+                      0.115,
+                      0.345,
+                      "open",
+                    ],
+                    [
+                      "workers-ai/@cf/openai/gpt-oss-120b",
+                      "gpt-oss-120b",
+                      0.4025,
+                      0.8625,
+                      "open",
                     ],
                   ] as const
                 ).map(([id, name, input, output, open]) => ({

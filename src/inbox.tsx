@@ -14,10 +14,7 @@ import {
   homeInstructionsFailure,
 } from "@fungi.computer/agar/failure";
 import { AppError } from "@fungi.computer/agar";
-import {
-  setupPromptText,
-  type LaterMemberInboxSession,
-} from "@fungi.computer/agar/inbox";
+import type { LaterMemberInboxSession } from "@fungi.computer/agar/inbox";
 import { Alert } from "@fungi.computer/caps/components/alert";
 import { CardTitle } from "@fungi.computer/caps/components/card";
 import { billingAction, openBilling, usageNotice } from "./admission-link.js";
@@ -91,11 +88,6 @@ import { firstSessionRequestId } from "./first-session.js";
 import { defaultStartDeadlines, withDeadline } from "./deadline.js";
 import type { ConversationTarget } from "@fungi.computer/parakeet/conversation-view";
 import {
-  claimSetupPrompt,
-  setupPromptToResend,
-  setupAwaitsPrompt,
-} from "./setup-prompt.js";
-import {
   agentTurns,
   useArchivedAgents,
   useInboxData,
@@ -139,7 +131,7 @@ import {
 } from "lucide-react";
 import { ScrollArea } from "@fungi.computer/caps/components/scroll-area";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
-import { EmptyThread, PaneLoading, RowsSkeleton } from "./pane-loading.js";
+import { PaneLoading, RowsSkeleton } from "./pane-loading.js";
 import {
   StartingConversation,
   draftFor,
@@ -397,10 +389,7 @@ function ConnectedInbox({
         const pending = pendingCompose.current;
         return [
           ...(text === "" ? [] : [{ title: "Unsent message", text }]),
-          ...(pending === null ||
-          pending.send === true ||
-          pending.text === "" ||
-          pending.text === text
+          ...(pending === null || pending.text === "" || pending.text === text
             ? []
             : [{ title: "Unsent message", text: pending.text }]),
         ];
@@ -519,24 +508,11 @@ function ConnectedInbox({
   const appContext = useAppContext(connection);
   const openRequest = appContext?.openRequest ?? null;
   const modelsMissing = appContext?.setup?.models === "missing";
-  // The conversation Grove started by itself for a Team whose setup is pending:
-  // it is where the one setup prompt goes, once the host's facts allow it.
-  const [setupTarget, setSetupTarget] = useState<ConversationTarget | null>(
+  // The conversation Grove started by itself; its pane shows one loading line
+  // until the composer is there.
+  const [selfStarted, setSelfStarted] = useState<ConversationTarget | null>(
     null,
   );
-  const setupClaimed = useRef(false);
-  const [threadEmpty, setThreadEmpty] = useState(false);
-  // Known once no first message is coming by itself into that conversation.
-  const [setupSettled, setSetupSettled] = useState(false);
-  useEffect(() => {
-    if (setupTarget === null) return;
-    const timer = setTimeout(() => {
-      setSetupSettled(true);
-    }, deadlines.firstMessageMs);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [deadlines.firstMessageMs, setupTarget]);
   const handledOpenRequestId = useRef<string | null>(null);
   // The route as the router last published it, for a new view to rejoin.
   const routeRef = useRef<{ agentId: string; sessionId: string } | null>(null);
@@ -731,7 +707,7 @@ function ConnectedInbox({
         const placed = handOffCreated(
           (target) => {
             beginHandoff(target);
-            if (startCause === "auto") setSetupTarget(target);
+            if (startCause === "auto") setSelfStarted(target);
           },
           { agentId, sessionId },
           () => conversationView.created(ticket, { agentId, sessionId }),
@@ -743,7 +719,7 @@ function ConnectedInbox({
           setIssuesOpen(false);
         } else {
           beginHandoff(null);
-          if (startCause === "auto") setSetupTarget(null);
+          if (startCause === "auto") setSelfStarted(null);
         }
         // Session creation can beat this App's visibility feed delta. Reload
         // the owner snapshot without delaying the new conversation opening.
@@ -1636,114 +1612,6 @@ function ConnectedInbox({
     loadingSessions,
     measuredDesktop,
   ]);
-  // A Team's first conversation is its setup: the Agent opens it by asking its
-  // first question, as if the person had sent `setupPromptText`. The host's setup
-  // facts can arrive after the conversation starts, so this waits for them and
-  // sends once they say setup is pending; only an owner can claim the Team's
-  // one prompt (see claimSetupPrompt), so a member who may not run setup, a
-  // second tab or a Team that deleted its conversations sends nothing more.
-  const setup = appContext?.setup;
-  const setupReady = setupAwaitsPrompt(setup);
-  useEffect(() => {
-    if (
-      setupTarget === null ||
-      setupClaimed.current ||
-      !setupReady ||
-      memberStorage === undefined ||
-      openConversation?.agentId !== setupTarget.agentId ||
-      openConversation.sessionId !== setupTarget.sessionId
-    )
-      return;
-    setupClaimed.current = true;
-    withDeadline(
-      claimSetupPrompt(memberStorage, setupTarget.sessionId, () =>
-        correlationKey(),
-      ),
-      deadlines.setupClaimMs,
-      "Saving the setup",
-    ).then(
-      (requestId) => {
-        if (requestId === null) {
-          setSetupSettled(true);
-          return;
-        }
-        setComposeDraft({
-          requestId,
-          text: setupPromptText,
-          send: true,
-          target: setupTarget,
-        });
-      },
-      (cause: unknown) => {
-        setSetupSettled(true);
-        console.error("Grove could not claim the setup prompt", cause);
-        reportOpeningFailure(
-          failureMessage("The setup could not be started", cause),
-        );
-      },
-    );
-  }, [
-    deadlines.setupClaimMs,
-    memberStorage,
-    openConversation,
-    reportOpeningFailure,
-    setupReady,
-    setupTarget,
-  ]);
-
-  // After a reload this frame started nothing. The Team's claim, read as it
-  // stands, says whether the prompt for the conversation on screen may still
-  // be unsent (the page went away between the claim and the send, or setup
-  // facts arrived late): the same request ID is sent again, and the Agent
-  // admits it once. With no claim, or a claim for another conversation,
-  // nothing is sent.
-  const resentFor = useRef<{ storage: unknown; sessionId: string } | null>(
-    null,
-  );
-  useEffect(() => {
-    if (
-      setupTarget !== null ||
-      !setupReady ||
-      memberStorage === undefined ||
-      !openConversation ||
-      (resentFor.current?.sessionId === openConversation.sessionId &&
-        resentFor.current.storage === memberStorage)
-    )
-      return;
-    const target = {
-      agentId: openConversation.agentId,
-      sessionId: openConversation.sessionId,
-    };
-    resentFor.current = { storage: memberStorage, sessionId: target.sessionId };
-    setupPromptToResend(memberStorage, target.sessionId).then(
-      (requestId) => {
-        if (requestId === null) return;
-        setComposeDraft({
-          requestId,
-          text: setupPromptText,
-          send: true,
-          target,
-        });
-      },
-      (cause: unknown) => {
-        // A read cut off by newer storage is read again with that storage.
-        if (connection?.capabilities.version !== capabilityVersion) return;
-        console.error("Grove could not read the setup prompt", cause);
-        reportOpeningFailure(
-          failureMessage("The setup could not be resumed", cause),
-        );
-      },
-    );
-  }, [
-    capabilityVersion,
-    connection,
-    memberStorage,
-    openConversation,
-    reportOpeningFailure,
-    setupReady,
-    setupTarget,
-  ]);
-
   const renameAgent = useCallback(
     async (agentId: string, name: string): Promise<boolean> => {
       if (!connection) return false;
@@ -2011,34 +1879,22 @@ function ConnectedInbox({
   // A composer never takes focus from an open create dialog, including the
   // loading composer that can mount after the dialog does.
   const composerAutoFocus = (desktop || readyToType) && creation === null;
-  // From opening until its first message, a conversation Grove starts by
-  // itself has one loading line at one place. "No messages yet" would be untrue
-  // while the setup prompt is on its way, or while the host has yet to say
-  // whether there is one.
-  const firstMessageComing =
-    sameTarget(setupTarget, openConversation) &&
-    !setupSettled &&
-    memberStorage !== undefined &&
-    (setup === undefined || setupReady);
+  // While it opens, a conversation Grove starts by itself has one loading line
+  // at one place.
   const opensItself =
     !reloadRequired &&
     !issuesShown &&
     !websitesOnly &&
     websites.selected === undefined &&
     (startingItself ||
-      (setupTarget !== null && sameTarget(setupTarget, pendingSelection)) ||
-      (sameTarget(setupTarget, openConversation) && awaitingComposer) ||
-      (firstMessageComing && threadEmpty) ||
+      (selfStarted !== null && sameTarget(selfStarted, pendingSelection)) ||
+      (sameTarget(selfStarted, openConversation) && awaitingComposer) ||
       (openConversation === null &&
         pendingSelection === null &&
         !starting &&
         (connection === null ||
           directoryLoading ||
           (!autoDecided && agents.length > 0))));
-  // What the person typed while the chat started reaches its composer before
-  // the setup prompt goes out: that prompt never takes the composer.
-  const typedFirst =
-    composeDraft?.send === true ? draftFor(handedOver, openConversation) : null;
   const startingPane = (
     <StartingConversation
       agent={startingAgent}
@@ -2432,22 +2288,15 @@ function ConnectedInbox({
             open={openConversation}
             loading={awaitingComposer ? startingPane : undefined}
             onReady={settleHandoff}
-            // The line over the pane speaks until the first message is here.
-            empty={
-              firstMessageComing ? (
-                <EmptyThread onEmpty={setThreadEmpty} />
-              ) : undefined
-            }
             connection={connection}
             commands={groveRuntime}
             renderConversation={services.renderConversation}
             composeDraft={
-              typedFirst ??
               draftFor(composeDraft, openConversation) ??
               draftFor(handedOver, openConversation)
             }
             onPrefilled={() => {
-              if (typedFirst === null) setComposeDraft(null);
+              setComposeDraft(null);
             }}
             onForked={onForked}
             onOpen={openBeside}

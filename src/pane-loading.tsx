@@ -1,4 +1,3 @@
-import { useLayoutEffect } from "react";
 import { Skeleton } from "@fungi.computer/caps/components/skeleton";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
 import { useShowAfter } from "@fungi.computer/caps/lib/show-after";
@@ -49,19 +48,4 @@ export function PaneLoading({ over = false }: { over?: boolean }) {
   ) : (
     line
   );
-}
-
-/** Stands where an empty thread would speak, and says while it is empty. */
-export function EmptyThread({
-  onEmpty,
-}: {
-  onEmpty: (empty: boolean) => void;
-}) {
-  useLayoutEffect(() => {
-    onEmpty(true);
-    return () => {
-      onEmpty(false);
-    };
-  }, [onEmpty]);
-  return null;
 }

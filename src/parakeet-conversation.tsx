@@ -17,7 +17,6 @@ import {
   ParakeetProvider,
   ParakeetView,
   useComposer,
-  useStatus,
   useTimeline,
   type ParakeetSession,
   type ParakeetToolItem,
@@ -99,37 +98,6 @@ export async function selectAgentComputer(
 const renderAssistantAttachment = (reply: string) => (
   <GameShareCard reply={reply} />
 );
-
-/**
- * Send one prompt into the open conversation, once, as its own delivery under
- * the request ID it names. It never reads or replaces the composer's draft. It
- * waits for the conversation to be observed, and sends only when the thread
- * holds no message of the person's: a thread that has one (the prompt was
- * admitted, or the person has already said something) is left alone.
- */
-function SendPromptOnce({
-  prompt,
-  onSettled,
-}: {
-  prompt: Readonly<{ requestId: string; text: string }>;
-  onSettled?: (() => void) | undefined;
-}) {
-  const composer = useComposer();
-  const status = useStatus();
-  const timeline = useTimeline();
-  const done = useRef(false);
-  const live = status.observation.status === "live";
-  const hasMessage = [...timeline.settled, ...timeline.tail].some(
-    (item) => item.kind === "user_message",
-  );
-  useEffect(() => {
-    if (done.current || !live) return;
-    done.current = true;
-    if (!hasMessage) composer.sendPrompt(prompt.text, prompt.requestId);
-    onSettled?.();
-  }, [composer, hasMessage, live, onSettled, prompt]);
-  return null;
-}
 
 /**
  * Text handed to the composer goes under what the person typed. Text an earlier
@@ -336,7 +304,6 @@ export function ParakeetConversation({
   models,
   autoFocus,
   focusRequest,
-  empty,
   agentName,
   loading,
 }: {
@@ -350,15 +317,10 @@ export function ParakeetConversation({
   draftIdentity: ParakeetDraftIdentity;
   connection: AppRoot | null;
   commands: ParakeetCommandRuntime;
-  /**
-   * Text for the composer, or, with `send`, a prompt to send as its own
-   * delivery under `requestId` (the composer's draft is never touched): it is
-   * sent only into a thread that holds no message of the person's.
-   */
+  /** Text for the composer, handed over once per `requestId`. */
   prefill?: Readonly<{
     requestId: string;
     text: string;
-    send?: boolean;
   }> | null;
   onPrefilled?: () => void;
   onReady?: (() => void) | undefined;
@@ -370,15 +332,11 @@ export function ParakeetConversation({
   autoFocus?: boolean | undefined;
   /** A new value moves the caret into the composer again, even when open. */
   focusRequest?: string | undefined;
-  /** What an empty conversation shows; absent, Parakeet's quiet prompt. */
-  empty?: ReactNode | undefined;
   /** The Agent's live name, so the composer says "Message <name>…". */
   agentName?: string | undefined;
 }): React.JSX.Element {
   const ui = connection?.ui ?? null;
   const capabilities = connection?.capabilities;
-  const prompt = prefill?.send === true ? prefill : null;
-  const draftPrefill = prompt === null ? (prefill ?? null) : null;
   // What the host knows, so the conversation can speak plainly before a run fails.
   const hostFacts = useMemo(
     () => ({
@@ -458,14 +416,11 @@ export function ParakeetConversation({
         key={JSON.stringify([draftIdentity.agentId, draftIdentity.sessionId])}
         identity={draftIdentity}
         connection={connection}
-        prefill={draftPrefill}
+        prefill={prefill ?? null}
         loading={loading}
         onPrefilled={onPrefilled}
         onReady={onReady}
       >
-        {prompt === null ? null : (
-          <SendPromptOnce prompt={prompt} onSettled={onPrefilled} />
-        )}
         <ApprovalOwners
           key={draftIdentity.sessionId}
           capabilities={capabilities}
@@ -479,7 +434,6 @@ export function ParakeetConversation({
             hostFacts={hostFacts}
             autoFocus={autoFocus}
             focusRequest={focusRequest}
-            empty={empty}
             placeholder={
               agentName === undefined || agentName === ""
                 ? undefined
