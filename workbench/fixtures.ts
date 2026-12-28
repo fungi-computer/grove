@@ -2008,7 +2008,7 @@ export function createGroveFixture(
                     ["openai/gpt-6-luna", "GPT-6 Luna", 0.115, 0.575],
                     ["openai/gpt-6-sol", "GPT-6 Sol", 2.3, 11.5],
                     ["openai/gpt-6.2-sol", "GPT-6.2 Sol", 2.3, 11.5],
-                    ["openai/gpt-6.1-terra", "GPT-6.1 Terra", 1.15, 5.75],
+                    ["openai/gpt-6.1-terra", "GPT-6.1 Terra", 1.2, 6],
                     ["openai/gpt-6.3-astra", "GPT-6.3 Astra", 9.2, 46],
                     ["openai/gpt-6.2-astra", "GPT-6.2 Astra", 9.2, 46],
                     ["moonshotai/kimi-k3", "Kimi K3", 3.45, 17.25, "open"],
