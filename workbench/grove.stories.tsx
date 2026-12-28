@@ -648,6 +648,21 @@ export const LiveToolOutput = () => (
   />
 );
 
+/** One send, from the pressed key to the settled reply; `?send=` paces it. */
+export const SendPhases = () => (
+  <Workbench
+    scenario="send-phases"
+    openRequest={{
+      kind: "navigate",
+      requestId: "grove-send-phases",
+      params: [
+        { key: "agent", value: "gardener" },
+        { key: "session", value: "gardener-1" },
+      ],
+    }}
+  />
+);
+
 /** A real funding refusal keeps the creation draft and delegates Billing to its host. */
 export function UnfundedTeam() {
   const [opened, setOpened] = useState(false);

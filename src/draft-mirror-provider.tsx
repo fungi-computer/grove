@@ -1,5 +1,6 @@
 import {
   createContext,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -9,7 +10,17 @@ import {
 } from "react";
 import type { AppRoot } from "@fungi.computer/agar";
 import { appStorage } from "@fungi.computer/agar/storage";
+import { withDeadline } from "./deadline.js";
 import { DraftMirror } from "./draft-mirror.js";
+import { lazyGroveModule, ModuleLoadBoundary } from "./lost-module.js";
+
+const UnsavedCloseDialog = lazyGroveModule(async () => {
+  const { UnsavedCloseDialog } = await import("./unsaved-close-dialog.js");
+  return UnsavedCloseDialog;
+});
+
+/** Longer than a save takes; past it the person decides. */
+const closeSaveMs = 10_000;
 
 const Context = createContext<DraftMirror | null | undefined>(undefined);
 
@@ -55,6 +66,10 @@ export function DraftMirrorProvider({
       mirror.close();
     };
   }, [connection]);
+  const closing = useWindowClose(
+    connection,
+    owner?.connection === connection ? owner.mirror : null,
+  );
   useEffect(() => {
     if (
       connection === null ||
@@ -79,8 +94,61 @@ export function DraftMirrorProvider({
       }
     >
       {children}
+      {closing === null ? null : (
+        <ModuleLoadBoundary>
+          <Suspense fallback={null}>
+            <UnsavedCloseDialog answer={closing} />
+          </Suspense>
+        </ModuleLoadBoundary>
+      )}
     </Context.Provider>
   );
+}
+
+/**
+ * The host asks before it closes or replaces this window. What is typed or
+ * still being sent is saved first; when that fails the person decides, so an
+ * update never takes text away.
+ */
+function useWindowClose(
+  connection: AppRoot | null,
+  mirror: DraftMirror | null,
+) {
+  const [answer, setAnswer] = useState<((close: boolean) => void) | null>(null);
+  useEffect(() => {
+    if (connection === null || mirror === null) return;
+    let asked: Promise<boolean> | undefined;
+    let settleAsked: ((close: boolean) => void) | undefined;
+    const ask = async () => {
+      const saved = await withDeadline(
+        mirror.settle(),
+        closeSaveMs,
+        "Saving your message",
+      ).catch((cause: unknown) => {
+        console.error("Grove could not save before closing", cause);
+        return false;
+      });
+      if (saved) return true;
+      return new Promise<boolean>((resolve) => {
+        settleAsked = (close) => {
+          setAnswer(null);
+          resolve(close);
+        };
+        setAnswer(() => settleAsked);
+      });
+    };
+    const stop = connection.window.onBeforeClose(() => {
+      asked ??= ask().finally(() => {
+        asked = undefined;
+      });
+      return asked;
+    });
+    return () => {
+      stop();
+      settleAsked?.(false);
+    };
+  }, [connection, mirror]);
+  return answer;
 }
 
 const subscribeNone = () => () => undefined;

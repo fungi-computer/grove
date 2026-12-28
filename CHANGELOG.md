@@ -1,5 +1,25 @@
 # @fungi.computer/grove
 
+## 0.50.2
+
+### Patch Changes
+
+- Changes since 0.50.1:
+
+  - fix(parakeet): pay held space back as a reply grows
+  - fix(parakeet): never move the thread back when a waiting line goes
+  - fix(grove): keep the window when Enter answers the unsaved question
+  - fix(grove): save or keep unsent text before a window closes or is replaced
+  - fix(parakeet): give an answered message its space back
+  - fix(parakeet): keep a waiting line's place while the row is shown
+  - fix(grove): narrow the send fixture's timing name
+  - fix(parakeet): keep a waiting line long enough to read
+  - fix(parakeet): show nothing that flashes when a message is sent
+
+- Updated dependencies
+  - @fungi.computer/parakeet@0.33.5
+  - @fungi.computer/agar-browser@0.5.12
+
 ## 0.50.1
 
 ### Patch Changes

@@ -157,6 +157,12 @@ function ComposeDraft({
   const mirror = useDraftMirror();
   const unsent = useUnsentPrompts();
   const restoreUnsent = useRestoreUnsentPrompts();
+  // Only text is saved: an attached image lives in this window alone.
+  const hasImages = useRef(false);
+  hasImages.current =
+    (composer.images?.length ?? 0) > 0 ||
+    unsent.some(({ images }) => images > 0);
+  useEffect(() => mirror?.hold(() => hasImages.current), [mirror]);
   // Saved messages stay saved until each is back in the queue or the box.
   const [restoring, setRestoring] = useState<readonly UnsentPrompt[]>([]);
   const [seed, setSeed] = useState<{ mirror: typeof mirror } | null>(null);

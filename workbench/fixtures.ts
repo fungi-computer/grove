@@ -83,6 +83,7 @@ import * as Schema from "effect/Schema";
 import type { InboxServices } from "../src/conversation.js";
 import { createFixtureMemberInbox } from "./member-inbox-fixture.js";
 import { replayLiveToolOutput } from "./live-tool-output-replay.js";
+import { sendPhases } from "./send-phases.fixture.js";
 import { createNoticeCenter } from "@fungi.computer/agar/notices";
 
 /** The footer view of one conversation that sent work to two Agents and created a third. */
@@ -159,6 +160,8 @@ type SlowOpenGate = {
 };
 declare global {
   var groveSlowOpen: SlowOpenGate | undefined;
+  /** The kinds of command a send-phases Session received. */
+  var groveSentCommands: string[] | undefined;
   /** How long after a turn's end the member inbox reports it; absent, at once. */
   var groveInboxLagMs: number | undefined;
   /** A proof that installs this gate holds the Team's Computers until it releases them. */
@@ -230,7 +233,9 @@ export type GroveScenario =
   | "subagents"
   | "almanac"
   | "fork"
-  | "live-tool-output";
+  | "live-tool-output"
+  /** Each step of one send, at the pace `?send=` names. */
+  | "send-phases";
 
 type ListState = "needs_you" | "running" | "errored" | "unseen";
 
@@ -1474,6 +1479,10 @@ function previewSession(
     });
   }
 
+  const phases =
+    scenario === "send-phases" && sessionId === "gardener-1"
+      ? sendPhases(snapshot, onTurn)
+      : undefined;
   function command(input: AdmissionCommand): Promise<Accepted>;
   function command(
     input: CancelCommand | SendNowCommand,
@@ -1482,6 +1491,17 @@ function previewSession(
   function command(input: ForkCommand): Promise<ForkedSession>;
   function command(input: SessionCommand): Promise<PreviewResult>;
   function command(input: SessionCommand): Promise<PreviewResult> {
+    if (phases !== undefined) {
+      // The proof counts what the person's keys sent.
+      (globalThis.groveSentCommands ??= []).push(input.type);
+      if (input.type === "prompt") return phases.admit(input);
+      if (input.type === "cancel") return phases.cancel(input.commandId);
+      if (input.type === "send_now")
+        return Promise.resolve({
+          status: "accepted",
+          commandId: input.commandId,
+        });
+    }
     if (input.type === "cancel") {
       if (scenario === "queued-cancel") return cancelDelayed(input);
       if (modelsQueue) return recallQueued(input);
@@ -1582,11 +1602,13 @@ function previewSession(
       },
     },
     read: async () => {
+      if (phases !== undefined) return phases.read();
       if (scenario === "almanac") await almanacRequest();
       return snapshot;
     },
-    subscribe: () => listen().changes,
+    subscribe: () => phases?.subscribe() ?? listen().changes,
     watch: async () => {
+      if (phases !== undefined) return phases.watch();
       if (scenario === "almanac") await almanacRequest();
       const watcher = listen();
       return {

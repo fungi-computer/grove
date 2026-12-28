@@ -141,6 +141,7 @@ import {
   useStartingDraft,
   type TargetedDraft,
 } from "./starting-conversation.js";
+import { useDraftMirror } from "./draft-mirror-provider.js";
 import { lazyGroveModule } from "./lost-module.js";
 import { ModelSetup } from "./model-setup.js";
 import { InboxList } from "./inbox-list.js";
@@ -395,6 +396,17 @@ function ConnectedInbox({
         ];
       }),
     [connection, readStartDraft],
+  );
+  const mirror = useDraftMirror();
+  // Neither has a conversation to be saved under yet.
+  useEffect(
+    () =>
+      mirror?.hold(
+        () =>
+          readStartDraft() !== "" ||
+          (pendingCompose.current?.text ?? "") !== "",
+      ),
+    [mirror, readStartDraft],
   );
   const returnStartDraft = useCallback(
     (

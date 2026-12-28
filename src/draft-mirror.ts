@@ -68,6 +68,7 @@ export class DraftMirror {
   private urgentSaveDue = false;
   private version = 0;
   private listeners = new Set<() => void>();
+  private held = new Set<() => boolean>();
 
   getVersion = () => this.version;
   subscribe = (listener: () => void) => {
@@ -445,6 +446,44 @@ export class DraftMirror {
     if (this.hasConflicts() || this.autoSettles >= 3) return;
     this.autoSettles += 1;
     void this.retry();
+  }
+
+  /** Name what only this window has, such as an attached image. */
+  hold(reader: () => boolean) {
+    this.held.add(reader);
+    return () => {
+      this.held.delete(reader);
+    };
+  }
+
+  /** Resolves once no read or write is on its way. */
+  private async idle() {
+    while (!this.closed && (this.saving || this.retrying))
+      await new Promise<void>((resolve) => {
+        const stop = this.subscribe(() => {
+          stop();
+          resolve();
+        });
+      });
+  }
+
+  /**
+   * Save what is typed or still being sent now, also after a refused save, so
+   * the window may close. False while something would be lost with it.
+   */
+  async settle(): Promise<boolean> {
+    for (let turn = 0; turn < 4; turn++) {
+      await this.idle();
+      if (this.closed || this.desired.size === 0) break;
+      if (this.failure || !this.hydrated) await this.retry();
+      else if (this.hasConflicts()) break;
+      else await this.save();
+    }
+    await this.idle();
+    return (
+      this.closed ||
+      (this.desired.size === 0 && ![...this.held].some((reader) => reader()))
+    );
   }
 
   close() {

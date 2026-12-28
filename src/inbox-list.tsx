@@ -28,6 +28,7 @@ import { DataListHeading } from "@fungi.computer/caps/components/data-list";
 import { ReloadChat } from "./conversation-failure.js";
 import { RowsSkeleton } from "./pane-loading.js";
 import { Status } from "@fungi.computer/caps/components/status";
+import { useShowAfter } from "@fungi.computer/caps/lib/show-after";
 import {
   Tooltip,
   TooltipContent,
@@ -494,6 +495,25 @@ export function InboxList({
   );
 }
 
+/** A state shorter than this never lights a row's bead. */
+const quietBeadMs = 400;
+
+/**
+ * Whether a state lights the row's bead. A row that arrives in that state
+ * says so at once; one that enters it under the reader waits until it is no
+ * flash, such as a quick reply, or one the open chat marks read right away.
+ */
+function useQuietBead(active: boolean): boolean {
+  const arrived = useRef(active);
+  useEffect(() => {
+    if (!active) arrived.current = false;
+  }, [active]);
+  return useShowAfter(active, {
+    delayMs: arrived.current ? 0 : quietBeadMs,
+    minMs: quietBeadMs,
+  });
+}
+
 function SessionRow({
   agent,
   showAgent,
@@ -520,6 +540,14 @@ function SessionRow({
   const inPlay = isInPlay(session.state);
   const errored = session.state === "errored";
   const unknown = session.state === "unknown";
+  const running = session.state === "running";
+  // An unread finish takes the working bead's place with no dark gap between.
+  // The open chat marks itself read at once, so there it waits like any state.
+  const lit = useQuietBead(running || (attention && !selected));
+  const unreadAlone = useQuietBead(attention);
+  const unread = unreadAlone || (lit && attention && !selected && !running);
+  const workingAlone = useQuietBead(running);
+  const working = workingAlone && !unread;
   // Live state is a quiet bead; the label lives in the row's accessible name.
   const activity = (
     <span className="inbox-row-activity inline-grid min-w-0 grid-cols-[1rem_minmax(0,7ch)] items-center gap-1.5 text-[0.6875rem]">
@@ -529,18 +557,25 @@ function SessionRow({
             {pending ? "Opening" : inboxStatusCopy[session.state]}
           </span>
         ) : null}
-        {pending || inPlay ? (
+        {pending ? (
           <Status
             size="compact"
-            title={pending ? "Opening" : inboxStatusCopy[session.state]}
-            motion={session.state === "running" || pending ? "pulse" : "none"}
-            tone={
-              pending
-                ? "neutral"
-                : session.state === "needs_you"
-                  ? "accent"
-                  : "info"
-            }
+            title="Opening"
+            motion="pulse"
+            tone="neutral"
+          />
+        ) : session.state === "needs_you" ? (
+          <Status
+            size="compact"
+            title={inboxStatusCopy.needs_you}
+            tone="accent"
+          />
+        ) : working ? (
+          <Status
+            size="compact"
+            title={inboxStatusCopy.running}
+            motion="pulse"
+            tone="info"
           />
         ) : errored ? (
           <Status size="compact" title={inboxStatusCopy.errored} tone="error" />
@@ -556,7 +591,7 @@ function SessionRow({
             title="Waiting for your approval"
             tone="accent"
           />
-        ) : attention ? (
+        ) : unread ? (
           <Status
             size="compact"
             title="Finished since your last visit"
