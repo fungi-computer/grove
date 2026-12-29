@@ -1007,7 +1007,7 @@ function previewSession(
             content: [
               {
                 type: "text",
-                text: "This model needs more credit than your Team has. Add credit or start Pro in [Billing](https://hub.example/teams/demo/billing#team-billing), or pick a smaller model such as Luna.",
+                text: "This model needs more credit than your Team has. Add credit or start Microdose in [Billing](https://hub.example/teams/demo/billing#team-billing), or pick a smaller model such as Luna.",
               },
             ],
             stopReason: "error",

@@ -1,5 +1,21 @@
 # @fungi.computer/grove
 
+## 0.51.3
+
+### Patch Changes
+
+- Changes since 0.51.2:
+
+  - fix(deploy): say Microdose in operator reports and examples
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.30.0
+  - @fungi.computer/parakeet@0.34.3
+  - @fungi.computer/agar-browser@0.6.0
+  - @fungi.computer/shiitake@0.33.9
+  - @fungi.computer/shiitake-extensions@0.20.8
+
 ## 0.51.2
 
 ### Patch Changes
