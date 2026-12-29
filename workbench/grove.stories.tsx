@@ -463,6 +463,21 @@ export const SimpleTimeline = ({
   />
 );
 
+/** A formatted prompt and reply, for copying out of the chat. */
+export const RichReply = () => (
+  <Workbench
+    scenario="rich-reply"
+    openRequest={{
+      kind: "navigate",
+      requestId: "grove-rich-reply",
+      params: [
+        { key: "agent", value: "gardener" },
+        { key: "session", value: "gardener-1" },
+      ],
+    }}
+  />
+);
+
 /** A picture and a saved clip in chat, each with its Download. */
 export const ChatMedia = () => (
   <Workbench

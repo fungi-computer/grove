@@ -186,6 +186,8 @@ export type GroveScenario =
   | "queued-recall"
   | "queued-cancel"
   | "timeline"
+  /** A reply with every kind of formatting a person copies out. */
+  | "rich-reply"
   | "prints-panel"
   | "read-back-image"
   | "chat-media"
@@ -373,6 +375,24 @@ type PreviewFork = Readonly<{
 }>;
 
 /** Real Parakeet consumes this read-only Session; no replacement timeline. */
+const richReply = `Here is the **courtyard plan**, _drafted_ from [your notes](https://example.com/notes). Run \`pnpm plan\` to redraw it.
+
+- Ferns by the wall
+- Moss under the bench
+
+![Garden sketch](https://example.com/garden.png) at 9\u00a0am.
+
+> Shade after 2pm.
+
+| Bed | Plant |
+| --- | --- |
+| North | Fern |
+
+\`\`\`ts
+const beds = 2;
+console.log(beds);
+\`\`\``;
+
 /**
  * The starter Agent's own look: not the default Shiitake's colors, so a
  * proof can tell the Agent's chosen avatar from a seeded one.
@@ -647,6 +667,70 @@ function previewSession(
         ],
       };
     }
+  }
+  if (scenario === "rich-reply" && sessionId === "gardener-1") {
+    const reply = snapshot.messages.find(
+      (message) => message.value.role === "assistant",
+    )?.value;
+    if (reply?.role !== "assistant")
+      throw new Error("Rich reply fixture needs a settled reply");
+    snapshot = {
+      ...snapshot,
+      messages: [
+        ...snapshot.messages.map((message) => {
+          if (message.value.role === "user")
+            return {
+              ...message,
+              value: {
+                ...message.value,
+                content:
+                  "Can you send the plan?\nThe notes are at https://example.com/notes",
+              },
+            };
+          if (message.value.role === "assistant")
+            return {
+              ...message,
+              value: {
+                ...message.value,
+                content: [
+                  { type: "thinking" as const, thinking: "Measure the beds." },
+                  { type: "text" as const, text: richReply },
+                ],
+              },
+            };
+          return message;
+        }),
+        {
+          id: "list-call",
+          sequence: 3,
+          commandId: null,
+          value: {
+            ...reply,
+            content: [
+              {
+                type: "toolCall",
+                id: "list-beds",
+                name: "bash",
+                arguments: { command: "ls beds" },
+              },
+            ],
+          },
+        },
+        {
+          id: "list-result",
+          sequence: 4,
+          commandId: null,
+          value: {
+            role: "toolResult",
+            toolCallId: "list-beds",
+            toolName: "bash",
+            content: [{ type: "text", text: "north\nsouth\neast" }],
+            isError: false,
+            timestamp: Date.now(),
+          },
+        },
+      ],
+    };
   }
   if (scenario === "timeline" && sessionId === "gardener-1") {
     const settledReply = snapshot.messages.find(
