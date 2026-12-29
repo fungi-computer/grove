@@ -29,6 +29,11 @@ import { createFixtureMemberStorage } from "./member-storage-fixture.js";
 import type { GameSharePreview } from "../src/game-share-card.js";
 import { printsPanelPng } from "./prints-panel-image.js";
 import {
+  originalPicturePng,
+  originalVideoBytes,
+} from "./chat-media-fixture.js";
+import { computerReadFile } from "@fungi.computer/agar/computer";
+import {
   agentAvatar,
   agentExtensions,
   agentInstructions,
@@ -183,6 +188,7 @@ export type GroveScenario =
   | "timeline"
   | "prints-panel"
   | "read-back-image"
+  | "chat-media"
   | "websites"
   | "websites-held"
   | "websites-collision"
@@ -824,7 +830,9 @@ function previewSession(
     snapshot = { ...snapshot, messages, terminals };
   }
   if (
-    (scenario === "prints-panel" || scenario === "read-back-image") &&
+    (scenario === "prints-panel" ||
+      scenario === "read-back-image" ||
+      scenario === "chat-media") &&
     sessionId === "gardener-1"
   ) {
     const settledReply = snapshot.messages.find(
@@ -904,9 +912,49 @@ function previewSession(
           timestamp: Date.now(),
         },
       },
+      ...(scenario === "chat-media"
+        ? [
+            {
+              id: "clip-saved",
+              sequence: 4,
+              commandId: null,
+              value: {
+                role: "user" as const,
+                content: "Your clip is saved.",
+                timestamp: Date.now(),
+              },
+              meta: {
+                media: {
+                  computerId: panel.destination.computerId,
+                  path: "/prints/bus-stop-rain.mp4",
+                  format: "mp4",
+                  printId: "print_bus_stop_clip",
+                },
+              },
+            },
+            {
+              // A video Prints does not keep: the row is its name and Download.
+              id: "clip-kept",
+              sequence: 5,
+              commandId: null,
+              value: {
+                role: "user" as const,
+                content: "The second take is on your Computer.",
+                timestamp: Date.now(),
+              },
+              meta: {
+                media: {
+                  computerId: panel.destination.computerId,
+                  path: "/clips/the-second-take-of-the-bus-stop-in-the-rain-with-a-much-longer-name.mp4",
+                  format: "mp4",
+                },
+              },
+            },
+          ]
+        : []),
       {
         id: "panel-reply",
-        sequence: 4,
+        sequence: 6,
         commandId: null,
         value: {
           ...reply,
@@ -926,7 +974,7 @@ function previewSession(
         {
           commandId: "command-panel-ask",
           outcome: "completed",
-          sequence: 5,
+          sequence: 7,
           diagnostic: null,
         },
       ],
@@ -1699,7 +1747,7 @@ export function createGroveFixture(
 ) {
   const initialVisibility = (): "hidden" | "visible" => "visible";
   const appContext = store({
-    computerId: null,
+    computerId: scenario === "chat-media" ? "computer-a" : null,
     focus: { editing: false, surface: null },
     openRequest,
     visibility: initialVisibility(),
@@ -1742,7 +1790,25 @@ export function createGroveFixture(
   // Frames made from one fixture share the same member-scoped storage owner.
   const storage = createFixtureMemberStorage();
   capabilities.provide(appStorage, storage);
-  if (scenario === "prints-panel")
+  if (scenario === "chat-media")
+    capabilities.provide(computerReadFile, {
+      open: ({ path }) =>
+        Promise.resolve({
+          response: () =>
+            Promise.resolve(
+              new Response(
+                path.endsWith(".mp4")
+                  ? Uint8Array.from(originalVideoBytes)
+                  : Uint8Array.from(atob(originalPicturePng), (c) =>
+                      c.charCodeAt(0),
+                    ),
+              ),
+            ),
+          close: () => Promise.resolve(),
+          [Symbol.dispose]: () => undefined,
+        }),
+    });
+  if (scenario === "prints-panel" || scenario === "chat-media")
     // The workbench has no media-role App; Open in Prints just resolves.
     capabilities.provide(appsOpen, {
       open: () => Promise.resolve(),
@@ -1867,8 +1933,21 @@ export function createGroveFixture(
       requestAppPermissions: () => Promise.resolve("declined" as const),
       openTeamBilling: openBilling,
       requestComputerChoice: () => Promise.reject(new Error("No picker")),
-      requestBrowserAction: () => {
-        throw new Error("Unexpected browser action");
+      requestBrowserAction: (action) => {
+        if (scenario !== "chat-media" || action.kind !== "saveFile")
+          throw new Error("Unexpected browser action");
+        // Stands in for the host, which saves an App's file the same way.
+        const url = URL.createObjectURL(
+          new Blob([Uint8Array.from(action.bytes)], { type: action.mime }),
+        );
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = action.name;
+        link.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(url);
+        }, 0);
+        return Promise.resolve({ kind: "saved" as const });
       },
       openSetup: (need) => {
         if (!keyConnects || need !== "model")

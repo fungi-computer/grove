@@ -1,5 +1,30 @@
 # @fungi.computer/grove
 
+## 0.52.0
+
+### Minor Changes
+
+- Changes since 0.51.4:
+
+  - fix(grove): never decode an oversized picture to check a download
+  - fix(grove): save a script-named original only when it is the picture shown
+  - fix(grove): never guess which Computer a chat download reads
+  - feat(grove): download pictures and videos from the chat
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.59.2
+  - @fungi.computer/darkroom@0.17.0
+  - @fungi.computer/knapsack@0.6.22
+  - @fungi.computer/agar-browser@0.6.2
+  - @fungi.computer/parakeet@0.35.1
+  - @fungi.computer/session-wire@0.2.8
+  - @fungi.computer/shiitake@0.33.11
+  - @fungi.computer/shiitake-extensions@0.20.10
+
 ## 0.51.4
 
 ### Patch Changes

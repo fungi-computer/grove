@@ -463,6 +463,21 @@ export const SimpleTimeline = ({
   />
 );
 
+/** A picture and a saved clip in chat, each with its Download. */
+export const ChatMedia = () => (
+  <Workbench
+    scenario="chat-media"
+    openRequest={{
+      kind: "navigate",
+      requestId: "grove-chat-media",
+      params: [
+        { key: "agent", value: "gardener" },
+        { key: "session", value: "gardener-1" },
+      ],
+    }}
+  />
+);
+
 /** A Prints panel in chat: the picture inline and Open in Prints below it. */
 export const PrintsPanel = () => (
   <Workbench

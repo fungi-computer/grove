@@ -449,23 +449,29 @@ export function ParakeetConversation({
       return ui ? (
         <>
           <FileResultAction item={item} ui={ui} />
-          <ImageResultCard item={item} capabilities={capabilities} ui={ui} />
+          <ImageResultCard
+            app={connection ?? undefined}
+            item={item}
+            capabilities={capabilities}
+            ui={ui}
+          />
           <PageCards item={item} capabilities={capabilities} ui={ui} />
         </>
       ) : null;
     },
-    [ui, capabilities],
+    [ui, capabilities, connection],
   );
   const renderUserAttachment = useCallback(
     (item: ParakeetUserMessageItem) =>
       ui && item.media ? (
         <SavedMediaCard
+          app={connection ?? undefined}
           media={item.media}
           capabilities={capabilities}
           ui={ui}
         />
       ) : null,
-    [ui, capabilities],
+    [ui, capabilities, connection],
   );
   const claimsToolMedia = useCallback(
     (item: ParakeetToolItem) =>

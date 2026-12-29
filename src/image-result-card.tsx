@@ -1,5 +1,6 @@
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { Button } from "@fungi.computer/caps/components/button";
+import { cn } from "@fungi.computer/caps/lib/cn";
 import type { AppRoot, CapabilityDirectory } from "@fungi.computer/agar";
 import { openApp } from "@fungi.computer/agar/apps";
 import type {
@@ -9,6 +10,12 @@ import type {
 import { useState } from "react";
 import { showConversationToast } from "./conversation-toast.js";
 import { returnedValues } from "./returned-values.js";
+import {
+  ChatPicture,
+  MediaDownloadButton,
+  type ChatMedia,
+  type MediaDownloadHost,
+} from "./media-download.js";
 import { z } from "zod";
 
 /**
@@ -69,23 +76,59 @@ export function claimsCollectedPictures(item: ParakeetToolItem): boolean {
   return collectedPictures(item).length > 0;
 }
 
+/**
+ * The file each collected picture was read from, as `files.read` names it in
+ * what the call returned: a reference to save from, never file authority.
+ */
+const readCaptionSchema = z.object({
+  path: z.string().min(1).max(4_096),
+  image: z.object({
+    ref: z.string().regex(/^img_\d+$/u),
+    shrunk: z.string().optional(),
+  }),
+  file: z
+    .object({
+      computerId: z.string().min(1).max(256),
+      path: z.string().min(1).max(4_096),
+    })
+    .optional(),
+  note: z.string().optional(),
+});
+
 /** Pictures shown outside the folded tool row. */
 function PictureStrip({
+  item,
   pictures,
+  app,
 }: {
+  item: ParakeetToolItem;
   pictures: readonly { data: string; mimeType: string }[];
+  app?: MediaDownloadHost | undefined;
 }): React.JSX.Element {
+  const reads = returnedValues(item, readCaptionSchema);
   return (
     <div className="flex flex-col items-start gap-2 px-3 py-2">
-      {pictures.map((picture, index) => (
-        <img
-          alt="Image from the Agent's tool"
-          className="max-w-full rounded-box"
-          key={index}
-          src={`data:${picture.mimeType};base64,${picture.data}`}
-          style={{ maxHeight: 320 }}
-        />
-      ))}
+      {pictures.map((picture, index) => {
+        const read = reads.find(
+          ({ image }) => image.ref === `img_${String(index)}`,
+        );
+        return (
+          <ChatPicture
+            alt="Image from the Agent's tool"
+            app={app}
+            copy={picture}
+            key={index}
+            media={{
+              kind: "picture",
+              copy: picture,
+              file: read && (read.file ?? { path: read.path }),
+              copyIsOriginal:
+                read !== undefined && read.image.shrunk === undefined,
+              copyIsStale: read?.note !== undefined,
+            }}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -97,7 +140,15 @@ function PrintsResultAction({
   name,
   capabilities,
   ui,
+  app,
+  file,
+  row,
 }: {
+  app?: MediaDownloadHost | undefined;
+  /** The one saved file the single picture shows. */
+  file?: ChatMedia["file"];
+  /** A saved file with no picture of its own: its Download sits in the row. */
+  row?: ChatMedia | undefined;
   /** The saved file's name, when the row is all there is to show. */
   name?: string;
   printId: string;
@@ -130,46 +181,63 @@ function PrintsResultAction({
     <div className="flex flex-col items-start gap-2 px-3 py-2">
       {/* The collapsed tool row hides its images, so the panel shows here. */}
       {pictures.map((picture, index) => (
-        <img
+        <ChatPicture
           alt="Panel saved in Prints"
-          className="max-w-full rounded-box"
+          app={app}
+          copy={picture}
           key={index}
-          src={`data:${picture.mimeType};base64,${picture.data}`}
-          style={{ maxHeight: 320 }}
+          media={{ kind: "picture", copy: picture, file }}
         />
       ))}
       {name === undefined ? null : <span className="text-sm">{name}</span>}
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => void open()}
-        type="button"
-        loading={pending}
-        loadingLabel="Opening Prints…"
+      <div
+        className={cn(
+          "flex items-center gap-2",
+          row?.kind === "video" && "grove-media-row",
+        )}
       >
-        Open in Prints
-      </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void open()}
+          type="button"
+          loading={pending}
+          loadingLabel="Opening Prints…"
+        >
+          Open in Prints
+        </Button>
+        {row && app ? <MediaDownloadButton app={app} media={row} /> : null}
+      </div>
     </div>
   );
 }
 
 /**
- * The file a settled approval update saved: its name and, when Prints keeps it,
- * the way to open it there. Grove has no audio or video player, so a song or a
- * clip is this row and never a broken picture.
+ * The file a settled approval update saved: its name, its Download for a
+ * picture or video and, when Prints keeps it, the way to open it there. Grove
+ * has no audio or video player, so a song or a clip is this row and never a
+ * broken picture.
  */
 export function SavedMediaCard({
   media,
   capabilities,
   ui,
+  app,
 }: {
   media: NonNullable<ParakeetUserMessageItem["media"]>;
+  app?: MediaDownloadHost | undefined;
   capabilities?: CapabilityDirectory | undefined;
   ui: AppRoot["ui"];
 }): React.JSX.Element {
   const name = media.path.slice(media.path.lastIndexOf("/") + 1);
+  const row: ChatMedia | undefined =
+    media.format === "mp3"
+      ? undefined
+      : { kind: media.format === "mp4" ? "video" : "picture", file: media };
   return media.printId !== undefined && capabilities ? (
     <PrintsResultAction
+      app={app}
+      row={row}
       capabilities={capabilities}
       name={name}
       pictures={[]}
@@ -177,7 +245,17 @@ export function SavedMediaCard({
       ui={ui}
     />
   ) : (
-    <div className="px-3 py-2 text-sm">{name}</div>
+    <div
+      className={cn(
+        "flex items-center gap-2 px-3 text-sm",
+        row?.kind === "video" ? "grove-media-row" : "py-2",
+      )}
+    >
+      <span className="min-w-0 truncate" title={name}>
+        {name}
+      </span>
+      {row && app ? <MediaDownloadButton app={app} media={row} /> : null}
+    </div>
   );
 }
 
@@ -185,13 +263,16 @@ export function ImageResultCard({
   item,
   capabilities,
   ui,
+  app,
 }: {
   item: ParakeetToolItem;
+  app?: MediaDownloadHost | undefined;
   capabilities?: CapabilityDirectory | undefined;
   ui: AppRoot["ui"];
 }): React.JSX.Element | null {
   const collected = collectedPictures(item);
-  if (collected.length > 0) return <PictureStrip pictures={collected} />;
+  if (collected.length > 0)
+    return <PictureStrip app={app} item={item} pictures={collected} />;
   const panels = printsPanels(item);
   if (panels && capabilities) {
     const pictures = (item.result?.content ?? []).flatMap((part) =>
@@ -202,21 +283,26 @@ export function ImageResultCard({
     const paired = pictures.length === panels.length;
     return (
       <>
-        {panels.map((panel, index) => (
-          <PrintsResultAction
-            key={panel.printId}
-            printId={panel.printId}
-            pictures={
-              paired
-                ? pictures.slice(index, index + 1)
-                : index === 0
-                  ? pictures
-                  : []
-            }
-            capabilities={capabilities}
-            ui={ui}
-          />
-        ))}
+        {panels.map((panel, index) => {
+          const file = { ...panel.destination, printId: panel.printId };
+          return (
+            <PrintsResultAction
+              app={app}
+              file={paired ? file : undefined}
+              key={panel.printId}
+              printId={panel.printId}
+              pictures={
+                paired
+                  ? pictures.slice(index, index + 1)
+                  : index === 0
+                    ? pictures
+                    : []
+              }
+              capabilities={capabilities}
+              ui={ui}
+            />
+          );
+        })}
       </>
     );
   }

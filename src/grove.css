@@ -92,3 +92,54 @@
     margin-inline-end: 0;
   }
 }
+
+/* A chat picture's Download control sits in its corner. A mouse reveals it on
+   hover or keyboard focus; touch has it always. */
+/* A video's row stays 32px; on touch each button's hit area still reaches 44px. */
+.grove-media-row .caps-button {
+  position: relative;
+  flex-shrink: 0;
+  height: 2rem;
+  min-height: 2rem;
+}
+
+/* The inset is measured inside the 1px border: 30px and 8px each way is 46px. */
+.grove-media-row .caps-button::after {
+  content: "";
+  position: absolute;
+  inset: -0.5rem 0;
+}
+
+/* Room for that hit area, so no neighbour lies over it. */
+@media (pointer: coarse) {
+  .grove-media-row {
+    margin-block: 0.5rem;
+  }
+}
+
+.grove-media-frame {
+  position: relative;
+  max-width: 100%;
+  min-width: 2rem;
+  min-height: 2rem;
+}
+/* The thread's prose margins would push the picture out from under it. */
+.grove-media-frame > img {
+  margin: 0;
+}
+.grove-media-frame > .grove-media-save {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  background: var(--color-base-100);
+}
+@media (hover: hover) and (pointer: fine) {
+  .grove-media-frame > .grove-media-save {
+    opacity: 0;
+  }
+  .grove-media-frame:hover > .grove-media-save,
+  .grove-media-frame > .grove-media-save:focus-visible,
+  .grove-media-frame > .grove-media-save[data-shown] {
+    opacity: 1;
+  }
+}
