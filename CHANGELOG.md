@@ -1,5 +1,32 @@
 # @fungi.computer/grove
 
+## 0.51.0
+
+### Minor Changes
+
+- Changes since 0.50.3:
+
+  - fix(tourtois): follow Agent work only when seen, and keep the open chat
+  - fix(grove): keep the top bar on the chat the person opened, and show its
+    state
+  - feat(tourtois): wear the last opened chat's Agent in the top bar
+  - feat(tourtois): move the top bar avatar with the open chat
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.6.0
+  - @fungi.computer/agar@0.59.0
+  - @fungi.computer/approvals@0.8.2
+  - @fungi.computer/parakeet@0.34.0
+  - @fungi.computer/knapsack@0.6.20
+  - @fungi.computer/session-wire@0.2.6
+  - @fungi.computer/shiitake@0.33.8
+  - @fungi.computer/shiitake-extensions@0.20.7
+
 ## 0.50.3
 
 ### Patch Changes

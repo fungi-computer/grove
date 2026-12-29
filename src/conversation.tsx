@@ -1,3 +1,4 @@
+import type { ChatOpening } from "./report-chat-activity.js";
 import type { AgentModelList } from "@fungi.computer/shiitake/model-list";
 import type { ModelPreference } from "@fungi.computer/session-wire/model-preference";
 import type { StartDeadlines } from "./deadline.js";
@@ -122,6 +123,7 @@ export function Conversation({
   loadingAgent,
   loading,
   agentName,
+  reportsActivity,
 }: {
   connection: AppRoot | null;
   /** Whether the host has a model connected, when it says. */
@@ -154,6 +156,8 @@ export function Conversation({
   loading?: React.ReactNode;
   /** The Agent's live name, shown in the composer as "Message <name>…". */
   agentName?: string | undefined;
+  /** Set on the main pane only: beside and background chats never report. */
+  reportsActivity?: ChatOpening | undefined;
 }): React.JSX.Element {
   const session = open.session;
   const [modelState, setModelState] = useState<{
@@ -231,6 +235,7 @@ export function Conversation({
             focusRequest={focusRequest}
             loading={loading}
             agentName={agentName}
+            reportsActivity={reportsActivity}
           />
         </Suspense>
       )}

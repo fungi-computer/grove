@@ -187,6 +187,8 @@ export type GroveScenario =
   | "websites-held"
   | "websites-collision"
   | "inbox"
+  /** A proof drives each turn itself, through `globalThis.groveTurn`. */
+  | "controlled-turns"
   | "long-model"
   | "model-picker"
   | "runtime-thinking"
@@ -1359,6 +1361,47 @@ function previewSession(
     },
   } satisfies SessionSnapshot["messages"][number];
 
+  /** Hand the running turn to the browser proof, one owner state at a time. */
+  function driveTurn(
+    commandId: string,
+    end: (outcome: "completed" | "failed") => void,
+  ): void {
+    const running = { queue: { state: "running", commandId } } as const;
+    const step = (change: Partial<SessionSnapshot>) => {
+      snapshot = { ...snapshot, ...change };
+      publish();
+    };
+    Reflect.set(globalThis, "groveTurn", {
+      tool: () => {
+        step({
+          activity: runningActivity({ ...running, activeTool: "bash" }),
+          progress: null,
+        });
+      },
+      stream: (text: string) => {
+        step({
+          activity: runningActivity(running),
+          progress: {
+            messageId: `progress-${commandId}`,
+            revision: text.length,
+            text,
+            thinking: "",
+            textOffset: 0,
+            thinkingOffset: 0,
+            textTruncated: false,
+            thinkingTruncated: false,
+          },
+        });
+      },
+      finish: () => {
+        end("completed");
+      },
+      fail: () => {
+        end("failed");
+      },
+    });
+  }
+
   function replyInInbox(input: PromptCommand): Promise<Accepted> {
     if (withdrawnRequests.has(input.requestId))
       return Promise.reject(new Error("Request was withdrawn"));
@@ -1431,18 +1474,22 @@ function previewSession(
     };
     onTurn?.("running", Date.now());
     publish();
-    setTimeout(() => {
+    const end = (outcome: "completed" | "failed") => {
       snapshot = {
         ...snapshot,
         cursor: `preview:${String(sequence + 2)}`,
         activity: idleActivity,
+        progress: null,
         terminals: [
           ...snapshot.terminals,
           {
             commandId: workId,
-            outcome: "completed",
+            outcome,
             sequence: sequence + 2,
-            diagnostic: null,
+            diagnostic:
+              outcome === "failed"
+                ? "The model provider is unavailable."
+                : null,
           },
         ],
         messages: [
@@ -1464,7 +1511,12 @@ function previewSession(
       };
       onTurn?.("done", Date.now());
       publish();
-    }, 650);
+    };
+    if (scenario === "controlled-turns") driveTurn(workId, end);
+    else
+      setTimeout(() => {
+        end("completed");
+      }, 650);
     return Promise.resolve({ status: "accepted", commandId: workId });
   }
 
@@ -1519,7 +1571,8 @@ function previewSession(
         scenario === "stable-inbox" ||
         scenario === "two-frames" ||
         scenario === "starter" ||
-        scenario === "conversation-empty"
+        scenario === "conversation-empty" ||
+        scenario === "controlled-turns"
       )
         return replyInInbox(input);
     }
@@ -1669,6 +1722,7 @@ export function createGroveFixture(
     scenario === "conversation-queued"
       ? "queued"
       : scenario === "conversation-empty" ||
+          scenario === "controlled-turns" ||
           scenario === "two-frames" ||
           scenario === "conversation-answered-inbox-lag" ||
           scenario === "conversation-failed" ||

@@ -86,6 +86,8 @@ import { queryKeys } from "@fungi.computer/agar/query";
 import { appStorage } from "@fungi.computer/agar/storage";
 import { firstSessionRequestId } from "./first-session.js";
 import { defaultStartDeadlines, withDeadline } from "./deadline.js";
+import { useSavedChat } from "./saved-chat.js";
+import type { ChatOpening } from "./report-chat-activity.js";
 import type { ConversationTarget } from "@fungi.computer/parakeet/conversation-view";
 import {
   agentTurns,
@@ -233,6 +235,9 @@ const emptyViewSnapshot: ConversationViewSnapshot = {
   error: null,
 };
 const subscribeNothing = (): (() => void) => () => undefined;
+
+const chatKey = (agentId: string, sessionId: string) =>
+  `${agentId}\n${sessionId}`;
 
 export function InboxApp(props: InboxProps): React.JSX.Element {
   useAppContext(props.connection);
@@ -471,6 +476,13 @@ function ConnectedInbox({
     [connection, capabilityVersion],
   );
   const [layout, setLayout, layoutReady] = useGroveLayout(memberStorage);
+  const [savedChat, saveChat] = useSavedChat(
+    memberStorage,
+    connection !== null,
+    deadlines.claimMs,
+  );
+  // The chat Grove opened unasked and the person has not used: not theirs yet.
+  const unasked = useRef<string | null>(null);
   const { agentRailOpen, listRailOpen, listWidth } = layout;
   const setAgentRailOpen = (open: (current: boolean) => boolean) => {
     setLayout((current) => ({
@@ -581,8 +593,14 @@ function ConnectedInbox({
   // A row, a host request or a started conversation is a choice: it opens at
   // once and the route follows it (see conversation-view.ts for the rules).
   const selectSession = useCallback(
-    (agentId: string, sessionId: string, fromOpenRequest = false): void => {
+    (
+      agentId: string,
+      sessionId: string,
+      fromOpenRequest = false,
+      byItself = false,
+    ): void => {
       if (conversationView === null) return;
+      unasked.current = byItself ? chatKey(agentId, sessionId) : null;
       if (startMutation.isError) startMutation.reset();
       websites.clear();
       setWebsitesOnly(false);
@@ -634,6 +652,8 @@ function ConnectedInbox({
     const sessionId = openRequest.params.find(
       (param) => param.key === "session",
     )?.value;
+    // Quick chat has its own effect below: its chat may be gone by now.
+    if (openRequest.params.some((param) => param.key === "focus")) return;
     if (!agentId || !sessionId) return;
     handledOpenRequestId.current = openRequest.requestId;
     setAgentFilterId(agentId);
@@ -670,7 +690,11 @@ function ConnectedInbox({
   const conversationShown =
     !!openConversation || websites.selected !== undefined;
   const startConversation = useCallback(
-    async (agentId: string, startCause: "person" | "auto" = "person") => {
+    async (
+      agentId: string,
+      startCause: "person" | "auto" = "person",
+      byItself = false,
+    ) => {
       if (
         !connection ||
         !conversationView ||
@@ -716,6 +740,7 @@ function ConnectedInbox({
         // A Session another choice has since superseded is simply not shown.
         // The starting pane stays up until this Session is open, and what was
         // typed moves into its composer then.
+        unasked.current = byItself ? chatKey(agentId, sessionId) : null;
         const placed = handOffCreated(
           (target) => {
             beginHandoff(target);
@@ -1472,13 +1497,23 @@ function ConnectedInbox({
   const recentOverall = mostRecentRow(allView);
   // Bumped by each Quick chat request: the composer in view takes the caret.
   const [focusRequest, setFocusRequest] = useState<string | undefined>();
+  /** The conversations that can be opened, the most recently active first. */
+  const openable = useMemo(
+    () =>
+      sessions
+        .flatMap((session) =>
+          session.state === "unavailable" ? [] : [session],
+        )
+        .sort((a, b) => b.lastActivityAt - a.lastActivityAt),
+    [sessions],
+  );
+  // A reload comes back to the chat the person last opened, at any width.
   useEffect(() => {
     if (
       services.autoOpen !== true ||
       resumedRecent.current ||
-      measuredDesktop !== false ||
+      savedChat === undefined ||
       !connection ||
-      recent === null ||
       websitesOnly ||
       websites.loading ||
       websites.selected !== undefined ||
@@ -1492,19 +1527,34 @@ function ConnectedInbox({
       startingRef.current
     )
       return;
+    // A list that could not be read says nothing about what is gone.
+    const known = inboxFailed ? null : savedChat;
+    const theirs = known
+      ? openable.find((row) => row.sessionId === known.sessionId)
+      : undefined;
+    if (known && !theirs) saveChat(null);
+    const fallback =
+      (known && openable.find((row) => row.agentId === known.agentId)) ??
+      (measuredDesktop === false ? recent : null);
+    const target = theirs ?? fallback;
+    if (!target) return;
     resumedRecent.current = true;
-    setReadyToType(true);
-    selectSession(recent.agentId, recent.sessionId);
+    if (measuredDesktop === false) setReadyToType(true);
+    selectSession(target.agentId, target.sessionId, false, target !== theirs);
   }, [
     connection,
     creation,
     directoryLoading,
+    inboxFailed,
     loadingSessions,
     measuredDesktop,
     openConversation,
     openRequest,
+    openable,
     pendingSelection,
     recent,
+    saveChat,
+    savedChat,
     selectSession,
     services.autoOpen,
     startingAgentId,
@@ -1534,7 +1584,7 @@ function ConnectedInbox({
       return;
     autoStarted.current = true;
     setReadyToType(true);
-    void startConversation(startAgent.agentId, "auto");
+    void startConversation(startAgent.agentId, "auto", true);
   }, [
     canWriteAgent,
     connection,
@@ -1604,6 +1654,97 @@ function ConnectedInbox({
     starting,
     startingAgentId,
   ]);
+
+  // The top bar's Quick chat names whose chat it wants, and for a composer:
+  // that chat, else the Agent's latest, else a new one with the first Agent.
+  // With no chat named, that Agent's chat already in view stays.
+  const composerAsked = useRef<string | null>(null);
+  useEffect(() => {
+    if (!connection || openRequest?.kind !== "navigate") return;
+    const param = (key: string) =>
+      openRequest.params.find((entry) => entry.key === key)?.value;
+    const agentId = param("agent");
+    const sessionId = param("session");
+    if (param("focus") !== "composer" || !agentId) return;
+    if (composerAsked.current === openRequest.requestId) return;
+    const underway =
+      pendingSelection !== null ||
+      starting ||
+      startingRef.current ||
+      startingAgentId !== null;
+    if (!underway && (directoryLoading || loadingSessions)) return;
+    composerAsked.current = openRequest.requestId;
+    setReadyToType(true);
+    setFocusRequest(openRequest.requestId);
+    if (underway) return;
+    // The chat on screen is not gone only because its row has not arrived yet.
+    if (
+      sessionId !== undefined &&
+      (inboxFailed ||
+        openConversation?.sessionId === sessionId ||
+        openable.some((row) => row.sessionId === sessionId))
+    ) {
+      selectSession(agentId, sessionId, true);
+      return;
+    }
+    if (sessionId === undefined && openConversation?.agentId === agentId)
+      return;
+    if (sessionId !== undefined) saveChat(null);
+    setNavOpen(false);
+    const first = defaultAgent(agents);
+    const named = agents.find((agent) => agent.agentId === agentId);
+    const latest = openable.find(
+      (row) => row.agentId === (named ? agentId : first?.agentId),
+    );
+    if (latest) {
+      selectSession(latest.agentId, latest.sessionId, true);
+      return;
+    }
+    // A deleted chat that leaves none behind starts over with the first Agent.
+    const target = sessionId === undefined ? (named ?? first) : first;
+    if (!target || !canWriteAgent) return;
+    // The Team's very first chat opens as it does on its own, greeting and all.
+    autoStarted.current = true;
+    const cause = sessions.length === 0 ? "auto" : "person";
+    void startConversation(target.agentId, cause);
+  }, [
+    agents,
+    canWriteAgent,
+    connection,
+    directoryLoading,
+    inboxFailed,
+    loadingSessions,
+    openConversation,
+    openRequest,
+    openable,
+    pendingSelection,
+    saveChat,
+    selectSession,
+    sessions,
+    startConversation,
+    starting,
+    startingAgentId,
+  ]);
+
+  const openAgentId = openConversation?.agentId;
+  const openSessionId = openConversation?.sessionId;
+  useEffect(() => {
+    if (openAgentId === undefined || openSessionId === undefined) return;
+    if (unasked.current === chatKey(openAgentId, openSessionId)) return;
+    saveChat({ agentId: openAgentId, sessionId: openSessionId });
+  }, [openAgentId, openSessionId, saveChat]);
+  const chatOpening = useMemo<ChatOpening>(
+    () => ({
+      chosen: (agentId, sessionId) =>
+        unasked.current !== chatKey(agentId, sessionId),
+      used: (agentId, sessionId) => {
+        if (unasked.current !== chatKey(agentId, sessionId)) return;
+        unasked.current = null;
+        saveChat({ agentId, sessionId });
+      },
+    }),
+    [saveChat],
+  );
 
   // True once the automatic open and start above have run on settled data, so
   // the empty state can only show after both have declined.
@@ -2317,6 +2458,7 @@ function ConnectedInbox({
             focusRequest={focusRequest}
             opening={locked}
             agentName={openAgent?.name}
+            reportsActivity={chatOpening}
           />
         ) : reloadRequired ? (
           <p className="m-auto text-sm text-dim">Chat couldn't load.</p>

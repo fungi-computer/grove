@@ -50,6 +50,10 @@ import {
 import { ApprovalOwners } from "./approval-owners.js";
 import { PageCards } from "./page-card.js";
 import { GameShareCard, gameShareDisplayText } from "./game-share-card.js";
+import {
+  ReportChatActivity,
+  type ChatOpening,
+} from "./report-chat-activity.js";
 import "@fungi.computer/stipe/fonts-mono.css";
 import {
   useCallback,
@@ -351,6 +355,7 @@ export function ParakeetConversation({
   focusRequest,
   agentName,
   loading,
+  reportsActivity,
 }: {
   session: ParakeetSession;
   /** What this Agent would run here without a saved choice. */
@@ -381,13 +386,23 @@ export function ParakeetConversation({
   focusRequest?: string | undefined;
   /** The Agent's live name, so the composer says "Message <name>…". */
   agentName?: string | undefined;
+  /** Set on the pane whose turns the host's chrome shows. */
+  reportsActivity?: ChatOpening | undefined;
 }): React.JSX.Element {
   const ui = connection?.ui ?? null;
   const capabilities = connection?.capabilities;
+  // The Session in which the view shows an open question or approval.
+  const [waitingOn, setWaitingOn] = useState<string | null>(null);
   const [defaultModel, setDefaultModel] = useState<{
     session: ParakeetSession;
     model: ModelPreference | undefined;
   }>();
+  const onWaitingChange = useCallback(
+    (waiting: boolean) => {
+      setWaitingOn(waiting ? draftIdentity.sessionId : null);
+    },
+    [draftIdentity.sessionId],
+  );
   const onDefaultModel = useCallback(
     (model: ModelPreference | undefined) => {
       setDefaultModel({ session, model });
@@ -496,6 +511,15 @@ export function ParakeetConversation({
         onPrefilled={onPrefilled}
         onReady={onReady}
       >
+        {reportsActivity && ui ? (
+          <ReportChatActivity
+            ui={ui}
+            agentId={draftIdentity.agentId}
+            sessionId={draftIdentity.sessionId}
+            waitingOnYou={waitingOn === draftIdentity.sessionId}
+            opening={reportsActivity}
+          />
+        ) : null}
         <ApprovalOwners
           key={draftIdentity.sessionId}
           capabilities={capabilities}
@@ -522,6 +546,7 @@ export function ParakeetConversation({
             renderUserAttachment={renderUserAttachment}
             claimsToolMedia={claimsToolMedia}
             onAgentRenamed={onAgentRenamed}
+            onWaitingChange={reportsActivity ? onWaitingChange : undefined}
           />
         </ApprovalOwners>
       </ComposeDraft>
