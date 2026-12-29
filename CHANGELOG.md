@@ -1,5 +1,15 @@
 # @fungi.computer/grove
 
+## 0.51.2
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/caps@0.29.1
+  - @fungi.computer/parakeet@0.34.2
+  - @fungi.computer/agar-browser@0.6.0
+
 ## 0.51.1
 
 ### Patch Changes
