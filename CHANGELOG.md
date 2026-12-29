@@ -1,5 +1,29 @@
 # @fungi.computer/grove
 
+## 0.52.3
+
+### Patch Changes
+
+- Changes since 0.52.2:
+
+  - fix(chat): keep a draft's line breaks when the whole page is copied
+  - fix(chat): keep code lines and the browser's plain text in a clean copy
+  - fix(chat): copy chat text without the dark theme's background
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.59.5
+  - @fungi.computer/caps@0.30.2
+  - @fungi.computer/parakeet@0.35.4
+  - @fungi.computer/session-wire@0.2.11
+  - @fungi.computer/agar-browser@0.6.5
+  - @fungi.computer/darkroom@0.17.3
+  - @fungi.computer/knapsack@0.6.25
+  - @fungi.computer/shiitake@0.33.14
+  - @fungi.computer/shiitake-extensions@0.20.13
+
 ## 0.52.2
 
 ### Patch Changes
