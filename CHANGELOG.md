@@ -1,5 +1,25 @@
 # @fungi.computer/grove
 
+## 0.52.4
+
+### Patch Changes
+
+- Changes since 0.52.3:
+
+  - fix(hub): name the Workflow in a push-loop notice and repeat it daily
+  - fix(hub): close the gaps in Workflow pushes to Bonsai
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.60.0
+  - @fungi.computer/knapsack@0.6.26
+  - @fungi.computer/agar-browser@0.6.6
+  - @fungi.computer/darkroom@0.17.4
+  - @fungi.computer/parakeet@0.35.5
+  - @fungi.computer/session-wire@0.2.12
+  - @fungi.computer/shiitake@0.33.15
+  - @fungi.computer/shiitake-extensions@0.20.14
+
 ## 0.52.3
 
 ### Patch Changes

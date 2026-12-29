@@ -78,11 +78,13 @@ export function TeamNotices({ app }: { app: AppRoot | null }) {
                         ? "Seller closed"
                         : notice.kind === "push-waiting"
                           ? "Push waiting"
-                          : notice.kind === "build-on-merge"
-                            ? notice.outcome === "waiting"
-                              ? "New version waiting"
-                              : "New version not installed"
-                            : "Installed App safety notice"
+                          : notice.kind === "workflow-chain"
+                            ? "Workflow runs often"
+                            : notice.kind === "build-on-merge"
+                              ? notice.outcome === "waiting"
+                                ? "New version waiting"
+                                : "New version not installed"
+                              : "Installed App safety notice"
                     }
                   />
                   <p className="m-0 col-start-2 text-sm [overflow-wrap:anywhere]">
@@ -90,11 +92,13 @@ export function TeamNotices({ app }: { app: AppRoot | null }) {
                       ? `${notice.sellerName} closed. Your installation of ${notice.displayName} continues; no new purchases are available.`
                       : notice.kind === "push-waiting"
                         ? `${notice.displayName} hasn't been able to take in a push to ${notice.repository} yet. The commits are safe in Git and Fungi keeps trying. Until then pages may be out of date, and workflows that start on this push wait and then start by themselves.`
-                        : notice.kind === "build-on-merge"
-                          ? notice.outcome === "waiting"
-                            ? `A new version of ${notice.displayName} was merged in ${notice.repository} by someone who may not install Apps. Open the project's settings in Bonsai to build and install it.`
-                            : `The version merged in ${notice.repository} was not installed. ${notice.displayName} keeps running as it was. ${notice.reason ?? "Open the project's settings in Bonsai to see why."}`
-                          : `${notice.displayName} was removed. Fungi will disable it on your Team.`}
+                        : notice.kind === "workflow-chain"
+                          ? `Pushes made by workflows started “${notice.workflowName}” from its “${notice.triggerName}” trigger ${String(notice.runs)} times in an hour. Nothing is stopped. If that is a loop, turn the trigger off in Trellis.`
+                          : notice.kind === "build-on-merge"
+                            ? notice.outcome === "waiting"
+                              ? `A new version of ${notice.displayName} was merged in ${notice.repository} by someone who may not install Apps. Open the project's settings in Bonsai to build and install it.`
+                              : `The version merged in ${notice.repository} was not installed. ${notice.displayName} keeps running as it was. ${notice.reason ?? "Open the project's settings in Bonsai to see why."}`
+                            : `${notice.displayName} was removed. Fungi will disable it on your Team.`}
                   </p>
                 </div>
               </DataRow>
