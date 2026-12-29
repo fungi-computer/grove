@@ -21,6 +21,8 @@ const UnsavedCloseDialog = lazyGroveModule(async () => {
 
 /** Longer than a save takes; past it the person decides. */
 const closeSaveMs = 10_000;
+/** While the person is asked, the save is tried again; the last delay repeats. */
+const closeRetryDelaysMs = [2_000, 4_000, 8_000, 15_000] as const;
 
 const Context = createContext<DraftMirror | null | undefined>(undefined);
 
@@ -119,22 +121,39 @@ function useWindowClose(
     if (connection === null || mirror === null) return;
     let asked: Promise<boolean> | undefined;
     let settleAsked: ((close: boolean) => void) | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const save = () =>
+      withDeadline(mirror.settle(), closeSaveMs, "Saving your message").catch(
+        (cause: unknown) => {
+          console.error("Grove could not save before closing", cause);
+          return false;
+        },
+      );
     const ask = async () => {
-      const saved = await withDeadline(
-        mirror.settle(),
-        closeSaveMs,
-        "Saving your message",
-      ).catch((cause: unknown) => {
-        console.error("Grove could not save before closing", cause);
-        return false;
-      });
-      if (saved) return true;
+      if (await save()) return true;
       return new Promise<boolean>((resolve) => {
-        settleAsked = (close) => {
+        const answered = (close: boolean) => {
+          clearTimeout(retry);
+          settleAsked = undefined;
           setAnswer(null);
           resolve(close);
         };
-        setAnswer(() => settleAsked);
+        // Once storage answers again there is nothing left to ask.
+        const again = (tries: number) => {
+          retry = setTimeout(
+            () => {
+              void save().then((saved) => {
+                if (settleAsked !== answered) return;
+                if (saved) answered(true);
+                else again(tries + 1);
+              });
+            },
+            closeRetryDelaysMs[Math.min(tries, closeRetryDelaysMs.length - 1)],
+          );
+        };
+        settleAsked = answered;
+        setAnswer(() => answered);
+        again(0);
       });
     };
     const stop = connection.window.onBeforeClose(() => {

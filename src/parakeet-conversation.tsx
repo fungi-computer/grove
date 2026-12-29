@@ -236,7 +236,9 @@ function ComposeDraft({
     mirror !== null &&
     mirror !== undefined &&
     (mirror.conflicted(identity) ||
-      (mirror.saveFailed() && !mirror.hasConflicts()));
+      (mirror.saveFailed() &&
+        !mirror.hasConflicts() &&
+        !mirror.awaitingUpdate()));
   return (
     <div className="h-full min-h-0">
       {children}

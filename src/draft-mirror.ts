@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AppError } from "@fungi.computer/agar";
 import {
   AppStorageError,
   type AppStorage,
@@ -61,6 +62,7 @@ export class DraftMirror {
   private autoSettles = 0;
   private failure = false;
   private limited: AppStorageError | null = null;
+  private behind = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private nextWrite = 0;
   /** A send emptied the box or changed what is unconfirmed: save without a pause. */
@@ -101,6 +103,11 @@ export class DraftMirror {
       (cause.code === "too_large" || cause.code === "quota_exceeded")
         ? cause
         : null;
+    // Behind stays behind: a later 503 from the same move changes nothing.
+    this.behind ||=
+      cause instanceof AppStorageError &&
+      cause.cause instanceof AppError &&
+      cause.cause.code === "SELECTION_CHANGED";
     this.failed(cause);
     this.publish();
   }
@@ -193,6 +200,7 @@ export class DraftMirror {
 
   status(owner: ParakeetDraftIdentity): DraftSaveStatus {
     if (!this.ready) return "loading";
+    if (this.awaitingUpdate()) return "saving";
     if (this.failure || this.conflicts.size > 0) return "not-saved";
     if (this.desired.has(keyOf(owner))) return "saving";
     return !this.edited.has(keyOf(owner)) && this.text(owner)
@@ -286,6 +294,14 @@ export class DraftMirror {
   /** Whether any message has a conflict to settle. */
   hasConflicts() {
     return this.conflicts.size > 0;
+  }
+
+  /**
+   * Whether the last save was turned away because this page is behind its Team.
+   * The host replaces the page and says so; the text is saved on the way.
+   */
+  awaitingUpdate() {
+    return this.failure && this.behind;
   }
 
   /** Whether the last save failed. */
@@ -424,6 +440,7 @@ export class DraftMirror {
       }
     }
     this.autoSettles = 0;
+    this.behind = false;
   }
 
   /** Finish one read/write before refreshing its port or starting the next save. */

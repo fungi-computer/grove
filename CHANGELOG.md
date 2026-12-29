@@ -1,5 +1,28 @@
 # @fungi.computer/grove
 
+## 0.52.2
+
+### Patch Changes
+
+- Changes since 0.52.1:
+
+  - fix(grove): take the unsaved question back once storage answers
+  - fix(hub): wait out the whole move, and say it once
+  - fix(hub): keep the recovery hooks, fixtures and docs within the gates
+  - fix(hub): recover an open desktop after an install that outlasts 45 seconds
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.59.4
+  - @fungi.computer/parakeet@0.35.3
+  - @fungi.computer/session-wire@0.2.10
+  - @fungi.computer/agar-browser@0.6.4
+  - @fungi.computer/darkroom@0.17.2
+  - @fungi.computer/knapsack@0.6.24
+  - @fungi.computer/shiitake@0.33.13
+  - @fungi.computer/shiitake-extensions@0.20.12
+
 ## 0.52.1
 
 ### Patch Changes
