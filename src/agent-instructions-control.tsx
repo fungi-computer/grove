@@ -5,7 +5,6 @@ import {
   type NoticeInput,
 } from "@fungi.computer/agar/notices";
 import type { AppAgentInstructions } from "@fungi.computer/agar";
-import { Alert } from "@fungi.computer/caps/components/alert";
 import { Button } from "@fungi.computer/caps/components/button";
 import { ConfirmAction } from "@fungi.computer/caps/components/confirm-action";
 import {
@@ -24,7 +23,7 @@ import {
   TooltipTrigger,
 } from "@fungi.computer/caps/components/tooltip";
 import { NotebookPen } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { InstructionsEditing } from "./agent-instructions-editing.js";
 
 /** How a save ended; the control words each for the owner. */
@@ -54,23 +53,23 @@ function InstructionsWait({
   retry: () => Promise<void>;
 }) {
   return failed ? (
-    <Alert
-      tone="error"
-      title={reason}
-      action={
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          loading={reading}
-          onClick={() => {
-            void retry();
-          }}
-        >
-          Try again
-        </Button>
-      }
-    />
+    <div className="flex h-8 items-center gap-sm text-sm">
+      <span role="status" className="truncate" title={reason}>
+        {reason}
+      </span>
+      <Button
+        type="button"
+        className="h-8 shrink-0"
+        size="sm"
+        variant="ghost"
+        loading={reading}
+        onClick={() => {
+          void retry();
+        }}
+      >
+        Try again
+      </Button>
+    </div>
   ) : (
     <p role="status" className="text-sm text-base-content/70">
       {reason}. The file opens here by itself.
@@ -148,6 +147,15 @@ export function AgentInstructionsControl({
         : waiting
           ? "Your Computer is starting"
           : "Reading the instructions";
+  const announced = useRef<string | null>(null);
+  useEffect(() => {
+    if (!opened || failure === null || file !== undefined) {
+      announced.current = null;
+    } else if (announced.current !== reason) {
+      announced.current = reason;
+      notify(failureNotice("Couldn't load instructions", failure));
+    }
+  }, [opened, failure, file, reason, notify]);
   /** Drops the owner's text, so only their own Reload asks for it. */
   const reloadFile = async () => {
     setReloading(editing.round);

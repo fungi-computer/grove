@@ -1,5 +1,31 @@
 # @fungi.computer/grove
 
+## 0.53.0
+
+### Minor Changes
+
+- Changes since 0.52.4:
+
+  - fix(hub): name Team door failures and retry a lost Agent Home read once
+  - feat(chat): attach ordinary files and save them on the Agent's Computer
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.61.0
+  - @fungi.computer/darkroom@0.17.5
+  - @fungi.computer/parakeet@0.36.0
+  - @fungi.computer/session-wire@0.3.0
+  - @fungi.computer/shiitake-extensions@0.20.15
+  - @fungi.computer/shiitake@0.34.0
+  - @fungi.computer/agar-browser@0.6.7
+  - @fungi.computer/knapsack@0.6.27
+
 ## 0.52.4
 
 ### Patch Changes
