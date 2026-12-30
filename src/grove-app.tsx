@@ -24,6 +24,11 @@ const InboxApp = lazyGroveModule(async () => {
   };
 });
 
+const BehindNotice = lazyGroveModule(async () => {
+  const { BehindNotice } = await import("./behind-notice.js");
+  return BehindNotice;
+});
+
 export type GroveAppProps = Readonly<{
   connection: AppRoot | null;
   services?: InboxServices;
@@ -62,6 +67,13 @@ export function GroveApp(props: GroveAppProps): React.JSX.Element {
       }}
     >
       <div className="flex h-full min-h-0 flex-col bg-base-200 text-base-content">
+        {state.behind ? (
+          <ModuleLoadBoundary>
+            <Suspense fallback={null}>
+              <BehindNotice />
+            </Suspense>
+          </ModuleLoadBoundary>
+        ) : null}
         {/* The mounted Inbox retains drafts and history while Approvals is shown. */}
         <div
           hidden={value !== "inbox"}

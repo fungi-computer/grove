@@ -156,7 +156,8 @@ function useWindowClose(
         again(0);
       });
     };
-    const stop = connection.window.onBeforeClose(() => {
+    const stop = connection.window.onBeforeClose((mode) => {
+      if (mode === "automatic") return !asked && save();
       asked ??= ask().finally(() => {
         asked = undefined;
       });

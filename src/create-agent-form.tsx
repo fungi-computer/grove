@@ -1,3 +1,4 @@
+import type { AppWindow } from "@fungi.computer/agar";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import { useMutation } from "@tanstack/react-query";
 import { SetupNotice } from "@fungi.computer/caps/blocks/setup-notice";
@@ -7,7 +8,7 @@ import type {
   AppAgentCreateInput,
 } from "@fungi.computer/agar/agents";
 import { seededAvatar, type Avatar } from "@fungi.computer/sprite/avatar";
-import { useMemo, useRef, useState, type Ref } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { Option, Schema } from "effect";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
 import {
@@ -69,6 +70,7 @@ const requests = defineIdFamily({
 /** Form owns validation and retry identity; the inbox owns the remote mutation. */
 export function CreateAgentForm({
   create,
+  appWindow,
   computers,
   computersUnavailable,
   inputRef,
@@ -76,6 +78,7 @@ export function CreateAgentForm({
   addCredit,
   onCancel,
 }: {
+  appWindow?: Pick<AppWindow, "onRecoverUnsavedText"> | undefined;
   create: (intent: AppAgentCreateInput) => Promise<boolean>;
   /** The Team's Computers, newest first; null when the host offers no choice. */
   computers: readonly AppAgentComputerChoice[] | null;
@@ -163,6 +166,20 @@ export function CreateAgentForm({
     },
   });
   const { submitting, canSubmit, dirty } = useSchemaFormStatus(model);
+  const avatarChosen = useRef(chosen);
+  avatarChosen.current = chosen;
+  useEffect(
+    () =>
+      appWindow?.onRecoverUnsavedText(() => {
+        const state = model.form.state;
+        return !state.isDefaultValue ||
+          state.isSubmitting ||
+          avatarChosen.current !== null
+          ? [{ title: "New Agent", text: state.values.name }]
+          : [];
+      }),
+    [appWindow, model],
+  );
   const submit = (
     <Button
       type="submit"

@@ -23,7 +23,7 @@ import {
   type ParakeetToolItem,
   type ParakeetUserMessageItem,
 } from "@fungi.computer/parakeet";
-import type { AppRoot, AppUnsavedText, SetupState } from "@fungi.computer/agar";
+import type { AppRoot, AppDraft, SetupState } from "@fungi.computer/agar";
 import { queryKeys } from "@fungi.computer/agar/query";
 import { useQueryClient } from "@tanstack/react-query";
 import type { RowV1 } from "@fungi.computer/gills";
@@ -139,26 +139,48 @@ function ComposeDraft({
 }) {
   const composer = useComposer();
   const timeline = useTimeline();
-  const unsaved = useRef<readonly AppUnsavedText[]>([]);
+  const mirror = useDraftMirror();
+  const box = useRef<HTMLDivElement>(null);
+  const drafts = useRef<() => readonly AppDraft[]>(() => []);
   // Pending/failed tail prompts come from this composer's local admissions;
   // confirmed/accepted/owner-queued input and received history are not drafts.
-  unsaved.current = [
-    ...(composer.draft === ""
-      ? []
-      : [{ title: "Unsent message", text: composer.draft }]),
-    ...timeline.tail.flatMap((item) =>
-      item.kind === "user_message" &&
-      (item.status === "pending" || item.status === "failed") &&
-      item.text !== ""
-        ? [{ title: "Message without confirmation", text: item.text }]
-        : [],
-    ),
-  ];
+  // What storage acknowledged says so, and then holds no window.
+  drafts.current = () => {
+    const field =
+      box.current?.querySelector("textarea[data-composer-input]") ?? null;
+    const saved = mirror?.stored(identity, composer.draft) === true;
+    return [
+      ...(composer.draft === "" && !saved
+        ? []
+        : [
+            {
+              title: "Unsent message",
+              text: composer.draft,
+              stored: saved ? { field } : undefined,
+            },
+          ]),
+      ...timeline.tail.flatMap((item) =>
+        item.kind === "user_message" &&
+        (item.status === "pending" || item.status === "failed") &&
+        item.text !== ""
+          ? [
+              {
+                title: "Message without confirmation",
+                text: item.text,
+                stored:
+                  mirror?.storedUnsent(identity, item.text) === true
+                    ? { field: null }
+                    : undefined,
+              },
+            ]
+          : [],
+      ),
+    ];
+  };
   useEffect(
-    () => connection?.window.onRecoverUnsavedText(() => unsaved.current),
+    () => connection?.window.onRecoverUnsavedText(() => drafts.current()),
     [connection],
   );
-  const mirror = useDraftMirror();
   const unsent = useUnsentPrompts();
   const restoreUnsent = useRestoreUnsentPrompts();
   // Only text is saved: an attached image lives in this window alone.
@@ -240,7 +262,7 @@ function ComposeDraft({
         !mirror.hasConflicts() &&
         !mirror.awaitingUpdate()));
   return (
-    <div className="h-full min-h-0">
+    <div ref={box} className="h-full min-h-0">
       {children}
       {trouble ? (
         <ModuleLoadBoundary>

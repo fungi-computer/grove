@@ -1,5 +1,35 @@
 # @fungi.computer/grove
 
+## 0.53.2
+
+### Patch Changes
+
+- Changes since 0.53.1:
+
+  - fix(grove): let a saved draft move with its window
+  - fix(agar): hold a window only for text no draft owner has stored
+  - fix(hub): preserve unconfirmed App work across updates
+  - fix(windows): preserve automatic recovery and close ownership
+  - fix(agar): keep busy windows and unsaved work open silently on polls
+  - fix(tui): keep pasted code as text and take drops from more terminals
+  - fix(parakeet): keep a pasted path as text and never wipe an unknown command
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.6.8
+  - @fungi.computer/agar@0.61.1
+  - @fungi.computer/caps@0.30.3
+  - @fungi.computer/parakeet@0.37.0
+  - @fungi.computer/shiitake-extensions@0.20.17
+  - @fungi.computer/shiitake@0.34.2
+  - @fungi.computer/darkroom@0.17.7
+  - @fungi.computer/knapsack@0.6.29
+  - @fungi.computer/session-wire@0.3.2
+
 ## 0.53.1
 
 ### Patch Changes

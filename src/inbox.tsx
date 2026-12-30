@@ -2072,6 +2072,7 @@ function ConnectedInbox({
       {connection ? (
         <>
           <CreateAgentDialog
+            appWindow={connection.window}
             open={creation === "agent"}
             pending={creatingAgent}
             error={agentCreationError}
@@ -2199,6 +2200,7 @@ function ConnectedInbox({
               >
                 {renameTarget && (canRenameAgent || canSetAgentAvatar) ? (
                   <EditAgentControl
+                    appWindow={connection?.window}
                     key={`edit:${renameTarget.agentId}`}
                     agentId={renameTarget.agentId}
                     name={renameTarget.name}

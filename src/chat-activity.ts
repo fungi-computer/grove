@@ -4,6 +4,7 @@ import type { ComposerController } from "@fungi.computer/parakeet";
 import type {
   ParakeetSessionViewState,
   ParakeetStatus,
+  ApprovalCardState,
 } from "@fungi.computer/parakeet/headless";
 
 /** How long the person counts as typing after their last edit. */
@@ -34,6 +35,30 @@ export const unseenChat: ChatMemory = {
   ran: false,
   outcome: null,
 };
+
+/** Close-safety is separate from the face: waiting can mask running work. */
+export function chatBusy(
+  facts: Pick<ChatFacts, "status" | "typing" | "waitingOnYou">,
+  hasInput: boolean,
+): boolean {
+  return (
+    (facts.status !== "idle" && facts.status !== "error") ||
+    facts.typing ||
+    (facts.waitingOnYou && hasInput)
+  );
+}
+
+/** A started decision, its reason, or its pending answer must stay here. */
+export function approvalBusy(
+  state: Pick<ApprovalCardState, "step" | "note">,
+): boolean {
+  return (
+    state.note !== "" ||
+    state.step === "why-not" ||
+    state.step === "rule" ||
+    state.step === "sending"
+  );
+}
 
 /** What to remember after these facts, and what to report. */
 export type ChatStep = Readonly<{

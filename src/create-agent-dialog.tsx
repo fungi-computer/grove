@@ -1,3 +1,4 @@
+import type { AppWindow } from "@fungi.computer/agar";
 import { useCallback, useRef, type RefObject } from "react";
 import type {
   AppAgentComputerChoice,
@@ -14,6 +15,7 @@ import { CreateAgentForm } from "./create-agent-form.js";
 
 export function CreateAgentDialog({
   open,
+  appWindow,
   pending,
   error,
   addCredit,
@@ -23,6 +25,7 @@ export function CreateAgentDialog({
   returnFocus,
 }: {
   open: boolean;
+  appWindow?: Pick<AppWindow, "onRecoverUnsavedText"> | undefined;
   pending: boolean;
   error: string | null;
   addCredit: (() => Promise<void>) | null;
@@ -72,6 +75,7 @@ export function CreateAgentDialog({
           <p role="status">Loading your Computers…</p>
         ) : (
           <CreateAgentForm
+            appWindow={appWindow}
             create={create}
             computers={
               computers.status === "offered"

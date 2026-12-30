@@ -370,7 +370,21 @@ export function useAgentInstructions(
       );
     },
   });
-  return { canUse, read, failure, save, ...useInstructionsEditing(agentId) };
+  const editor = useInstructionsEditing(agentId);
+  const editing = useRef(editor.editing);
+  editing.current = editor.editing;
+  useEffect(
+    () =>
+      app?.window.onRecoverUnsavedText(() => {
+        const { opened, draft, over } = editing.current;
+        // A deletion is an edit too. Cancel and successful Save close this edit.
+        return opened && draft !== null && draft !== (over?.content ?? "")
+          ? [{ title: "Agent Instructions", text: draft }]
+          : [];
+      }),
+    [app],
+  );
+  return { canUse, read, failure, save, ...editor };
 }
 
 /**

@@ -1,5 +1,6 @@
+import type { AppWindow } from "@fungi.computer/agar";
 import { Schema } from "effect";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   FormFields,
   SchemaForm,
@@ -36,6 +37,7 @@ const nameSchema = Schema.Trim.check(
  */
 export function EditAgentControl({
   agentId,
+  appWindow,
   name,
   avatar,
   rename,
@@ -43,6 +45,7 @@ export function EditAgentControl({
   title,
 }: {
   agentId: string;
+  appWindow?: Pick<AppWindow, "onRecoverUnsavedText"> | undefined;
   name: string;
   avatar: Avatar;
   /** Absent when the host grants no rename. */
@@ -65,6 +68,7 @@ export function EditAgentControl({
         }}
       />
       <EditAgentDialog
+        appWindow={appWindow}
         open={open}
         agentId={agentId}
         name={name}
@@ -82,6 +86,7 @@ export function EditAgentControl({
 function EditAgentDialog({
   open,
   agentId,
+  appWindow,
   name,
   avatar,
   rename,
@@ -90,6 +95,7 @@ function EditAgentDialog({
 }: {
   open: boolean;
   agentId: string;
+  appWindow?: Pick<AppWindow, "onRecoverUnsavedText"> | undefined;
   name: string;
   avatar: Avatar;
   rename?: (agentId: string, name: string) => Promise<boolean>;
@@ -112,6 +118,7 @@ function EditAgentDialog({
           </DialogDescription>
         </DialogHeader>
         <EditAgentForm
+          appWindow={appWindow}
           agentId={agentId}
           name={name}
           avatar={avatar}
@@ -127,6 +134,7 @@ function EditAgentDialog({
 
 function EditAgentForm({
   agentId,
+  appWindow,
   name,
   avatar,
   rename,
@@ -135,6 +143,7 @@ function EditAgentForm({
   onClose,
 }: {
   agentId: string;
+  appWindow?: Pick<AppWindow, "onRecoverUnsavedText"> | undefined;
   name: string;
   avatar: Avatar;
   rename?: (agentId: string, name: string) => Promise<boolean>;
@@ -196,6 +205,20 @@ function EditAgentForm({
     },
   });
   const { submitting, canSubmit } = useSchemaFormStatus(model);
+  const appearance = useRef({ draft, avatar });
+  appearance.current = { draft, avatar };
+  useEffect(
+    () =>
+      appWindow?.onRecoverUnsavedText(() => {
+        const state = model.form.state;
+        return !state.isDefaultValue ||
+          state.isSubmitting ||
+          appearance.current.draft !== appearance.current.avatar
+          ? [{ title: "Agent details", text: state.values.name }]
+          : [];
+      }),
+    [appWindow, model],
+  );
   return (
     <SchemaForm
       model={model}

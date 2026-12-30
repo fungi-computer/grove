@@ -61,6 +61,8 @@ export class DraftMirror {
   /** Automatic settles since the last good save, so a stubborn conflict cannot loop. */
   private autoSettles = 0;
   private failure = false;
+  /** Another writer moved the record on: what was acknowledged may be gone. */
+  private stale = false;
   private limited: AppStorageError | null = null;
   private behind = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -172,6 +174,36 @@ export class DraftMirror {
     );
   }
 
+  /**
+   * Whether storage acknowledged exactly this text for the conversation, with
+   * nothing newer waiting. A later failed save or watch does not take it back.
+   */
+  stored(owner: ParakeetDraftIdentity, text: string) {
+    return this.settled(owner) && textIn(this.entries, owner) === text;
+  }
+
+  /** The same, for a message sent here that no Agent had confirmed. */
+  storedUnsent(owner: ParakeetDraftIdentity, text: string) {
+    const key = keyOf(owner);
+    return (
+      this.settled(owner) &&
+      (this.entries
+        .find((entry) => keyOf(entry) === key)
+        ?.unsent?.some((prompt) => prompt.text === text) ??
+        false)
+    );
+  }
+
+  private settled(owner: ParakeetDraftIdentity) {
+    const key = keyOf(owner);
+    return (
+      this.hydrated &&
+      !this.stale &&
+      !this.desired.has(key) &&
+      !this.conflicts.has(key)
+    );
+  }
+
   /** Messages this conversation sent that no Agent had confirmed. */
   unsent(owner: ParakeetDraftIdentity): readonly UnsentPrompt[] {
     const key = keyOf(owner);
@@ -278,6 +310,7 @@ export class DraftMirror {
     this.hydrated = true;
     this.revision = member?.revision ?? null;
     this.failure = false;
+    this.stale = false;
   }
 
   /**
@@ -381,6 +414,7 @@ export class DraftMirror {
       clearTimeout(this.timer);
       this.timer = undefined;
     }
+    this.stale = true;
     if (!this.failure) {
       this.conflictToSettle = true;
       this.setError(new AppStorageError("conflict"));
@@ -441,6 +475,7 @@ export class DraftMirror {
     }
     this.autoSettles = 0;
     this.behind = false;
+    this.stale = false;
   }
 
   /** Finish one read/write before refreshing its port or starting the next save. */
@@ -497,6 +532,10 @@ export class DraftMirror {
       else await this.save();
     }
     await this.idle();
+    return this.canClose();
+  }
+
+  canClose(): boolean {
     return (
       this.closed ||
       (this.desired.size === 0 && ![...this.held].some((reader) => reader()))

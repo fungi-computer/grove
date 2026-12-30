@@ -1525,6 +1525,66 @@ function previewSession(
           },
         });
       },
+      approval: () => {
+        const sequence =
+          Math.max(0, ...snapshot.messages.map((entry) => entry.sequence)) + 1;
+        // The maintained App-write producer ends the call with approval_pending.
+        // The card itself is subsequently read from the member approvals door.
+        step({
+          activity: idleActivity,
+          progress: null,
+          messages: [
+            ...snapshot.messages,
+            {
+              ...firstReply,
+              id: `approval-call-${commandId}`,
+              sequence,
+              commandId,
+              value: {
+                ...firstReply.value,
+                content: [
+                  { type: "text", text: snapshot.progress?.text ?? "" },
+                  {
+                    type: "toolCall",
+                    id: `approval-tool-${commandId}`,
+                    name: "execute",
+                    arguments: {
+                      code: "// Publication is waiting for approval",
+                    },
+                  },
+                ],
+              },
+            },
+            {
+              id: `approval-result-${commandId}`,
+              sequence: sequence + 1,
+              commandId,
+              value: {
+                role: "toolResult",
+                toolCallId: `approval-tool-${commandId}`,
+                toolName: "execute",
+                content: [
+                  {
+                    type: "text",
+                    text: "Error: approval_pending: Waiting for your approval.",
+                  },
+                ],
+                isError: true,
+                timestamp: Date.now(),
+              },
+            },
+          ],
+          terminals: [
+            ...snapshot.terminals,
+            {
+              commandId,
+              outcome: "completed",
+              sequence: sequence + 2,
+              diagnostic: null,
+            },
+          ],
+        });
+      },
       finish: () => {
         end("completed");
       },

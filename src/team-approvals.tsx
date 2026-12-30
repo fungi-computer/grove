@@ -21,6 +21,7 @@ const ApprovalRequestCard = lazyGroveModule(async () => {
 });
 import { sessionKey } from "./inbox-identity.js";
 import { showConversationToast } from "./conversation-toast.js";
+import { isSelectionChanged } from "./approval-awaiting.js";
 
 /** Team requests whose Sessions have no row in this member's Inbox. */
 export function useTeamApprovals(connection: AppRoot | null) {
@@ -84,7 +85,9 @@ export function useTeamApprovals(connection: AppRoot | null) {
           },
         )
       : [];
-  return { query, inbox, items, allowed };
+  const behind =
+    isSelectionChanged(query.error) || isSelectionChanged(inbox.error);
+  return { query, inbox, items, allowed, behind };
 }
 
 /** Standalone member-bound approvals; the ledger remains the answer authority. */
@@ -96,7 +99,9 @@ export function TeamApprovals({
   state: ReturnType<typeof useTeamApprovals>;
 }>) {
   const { query, inbox, items } = state;
-  const failure = query.error ?? inbox.error;
+  const failure = [query.error, inbox.error].find(
+    (cause) => cause && !isSelectionChanged(cause),
+  );
   const message = failure
     ? failureMessage("Couldn't load Team approvals", failure)
     : null;

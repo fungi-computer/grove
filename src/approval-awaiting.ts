@@ -1,5 +1,5 @@
 import { approvals } from "@fungi.computer/agar/approvals";
-import { failureMessage } from "@fungi.computer/agar/errors";
+import { AppError, failureMessage } from "@fungi.computer/agar/errors";
 import type { CapabilityDirectory } from "@fungi.computer/agar";
 import type { ApprovalRecord, ApprovalView } from "@fungi.computer/approvals";
 import { visibleApprovalText } from "@fungi.computer/approvals/text";
@@ -23,6 +23,10 @@ export const UNREAD_AFTER = 3;
 /** The directories whose failing list the person has already been told about. */
 const toldUnlisted = new WeakSet<CapabilityDirectory>();
 
+/** A refused old window is waiting to move, not reporting an approvals outage. */
+export const isSelectionChanged = (cause: unknown): boolean =>
+  cause instanceof AppError && cause.code === "SELECTION_CHANGED";
+
 /**
  * Count one poller's failed lists, and tell the person once however many
  * pollers share the directory. A list that answers starts over.
@@ -38,6 +42,7 @@ function unlistedReporter(
       toldUnlisted.delete(directory);
     },
     failed(cause: unknown) {
+      if (isSelectionChanged(cause)) return;
       failures += 1;
       if (failures < UNREAD_AFTER || !tell || toldUnlisted.has(directory))
         return;
@@ -223,6 +228,7 @@ function followWork(
 
   /** Tell the person once reads keep failing; each failure is logged. */
   function failed(key: string, cause: unknown) {
+    if (isSelectionChanged(cause)) return;
     const count = (failures.get(key) ?? 0) + 1;
     failures.set(key, count);
     if (!active || told || count < UNREAD_AFTER) return;
