@@ -1,5 +1,19 @@
 # @fungi.computer/grove
 
+## 0.54.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/darkroom@0.17.10
+  - @fungi.computer/agar@0.62.1
+  - @fungi.computer/parakeet@0.38.1
+  - @fungi.computer/agar-browser@0.6.11
+  - @fungi.computer/knapsack@0.6.32
+  - @fungi.computer/session-wire@0.3.5
+  - @fungi.computer/shiitake@0.36.1
+  - @fungi.computer/shiitake-extensions@0.21.1
+
 ## 0.54.0
 
 ### Minor Changes
