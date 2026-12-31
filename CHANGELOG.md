@@ -1,5 +1,34 @@
 # @fungi.computer/grove
 
+## 0.55.0
+
+### Minor Changes
+
+- Changes since 0.54.3:
+
+  - fix(credits): refresh open cards with the shared balance
+  - fix(credits): bind previews to approval authority and clarify costs
+  - feat(credits): preview open approval ceilings in the credit bar
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.7.0
+  - @fungi.computer/agar@0.64.0
+  - @fungi.computer/approvals@0.10.0
+  - @fungi.computer/caps@0.31.0
+  - @fungi.computer/darkroom@0.17.12
+  - @fungi.computer/parakeet@0.39.0
+  - @fungi.computer/knapsack@0.7.2
+  - @fungi.computer/session-wire@0.3.7
+  - @fungi.computer/shiitake@0.36.4
+  - @fungi.computer/shiitake-extensions@0.23.1
+
 ## 0.54.3
 
 ### Patch Changes

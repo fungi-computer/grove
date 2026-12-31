@@ -41,7 +41,12 @@ export function useTeamApprovals(connection: AppRoot | null) {
     approvals,
     queryKeys.of(connection, "team-approvals"),
     (client) =>
-      client.list({ state: "pending", limit: 100, readsFingerprint: true }),
+      client.list({
+        state: "pending",
+        limit: 100,
+        readsFingerprint: true,
+        readsPrice: true,
+      }),
   );
   const query = useInfiniteQuery({
     queryKey: options.queryKey,
@@ -50,11 +55,17 @@ export function useTeamApprovals(connection: AppRoot | null) {
       if (!connection) throw new Error("No App connection");
       const input: ApprovalListInput =
         pageParam === ""
-          ? { state: "pending", limit: 100, readsFingerprint: true }
+          ? {
+              state: "pending",
+              limit: 100,
+              readsFingerprint: true,
+              readsPrice: true,
+            }
           : {
               state: "pending",
               limit: 100,
               readsFingerprint: true,
+              readsPrice: true,
               cursor: pageParam,
             };
       return connection.capabilities.require(approvals).list(input);
@@ -158,6 +169,7 @@ export function TeamApprovals({
           <ApprovalRequestCard
             key={view.record.recordId}
             view={view}
+            ui={connection.ui}
             capabilities={connection.capabilities}
             placement={placement}
             onMoved={onMoved}

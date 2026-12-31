@@ -96,9 +96,12 @@ export function useWaitingRecordIds(
         return;
       }
       try {
-        const page = await directory
-          .require(approvals)
-          .list({ state: "pending", limit: 100, readsFingerprint: true });
+        const page = await directory.require(approvals).list({
+          state: "pending",
+          limit: 100,
+          readsFingerprint: true,
+          readsPrice: true,
+        });
         const next = page.items
           .filter(
             (view) =>
@@ -308,7 +311,7 @@ function followWork(
     try {
       const view = await directory
         .require(approvals)
-        .get({ recordId, readsFingerprint: true });
+        .get({ recordId, readsFingerprint: true, readsPrice: true });
       answered(recordId);
       if (!active) return;
       if (view !== null) see(view);
@@ -340,9 +343,12 @@ function followWork(
       try {
         const pages = await Promise.all(
           workingStates.map((state) =>
-            directory
-              .require(approvals)
-              .list({ state, limit: 100, readsFingerprint: true }),
+            directory.require(approvals).list({
+              state,
+              limit: 100,
+              readsFingerprint: true,
+              readsPrice: true,
+            }),
           ),
         );
         seeded = true;
@@ -441,9 +447,12 @@ export function useAwaitingApprovalSessions(
     let active = true;
     async function read() {
       try {
-        const page = await directory
-          .require(approvals)
-          .list({ state: "pending", limit: 100, readsFingerprint: true });
+        const page = await directory.require(approvals).list({
+          state: "pending",
+          limit: 100,
+          readsFingerprint: true,
+          readsPrice: true,
+        });
         reporter.listed();
         const next = new Set(
           page.items.flatMap((view) => {

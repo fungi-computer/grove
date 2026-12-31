@@ -1,11 +1,15 @@
 import * as Redacted from "effect/Redacted";
 import {
   oneApprovalLine,
+  approvalCostText,
+  approvalSummaryWithoutPrice,
   visibleApprovalText,
 } from "@fungi.computer/approvals/text";
 import { approvals } from "@fungi.computer/agar/approvals";
 import { failureMessage } from "@fungi.computer/agar/errors";
-import type { CapabilityDirectory } from "@fungi.computer/agar";
+import type { CapabilityDirectory, HostUi } from "@fungi.computer/agar";
+import { useApprovalPreview } from "./approval-preview.js";
+import { GroveViews } from "./grove-views.js";
 import {
   MAX_APPROVAL_DENIAL_NOTE_LENGTH,
   approvalDisplayText,
@@ -22,7 +26,7 @@ import {
   useTimeline,
   type ApprovalSource,
 } from "@fungi.computer/parakeet/headless";
-import { ApprovalCard } from "@fungi.computer/parakeet";
+import { ApprovalCard, ApprovalCreditContext } from "@fungi.computer/parakeet";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Status } from "@fungi.computer/caps/components/status";
 import {
@@ -35,6 +39,7 @@ import {
 } from "./approval-awaiting.js";
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -142,7 +147,7 @@ function ApprovalOwner({
       try {
         const next = await capabilities
           .require(approvals)
-          .get({ recordId, readsFingerprint: true });
+          .get({ recordId, readsFingerprint: true, readsPrice: true });
         read = true;
         if (active) show(next);
       } catch (cause) {
@@ -197,7 +202,7 @@ function ApprovalOwner({
       reread: async () => {
         const next = await capabilities
           .require(approvals)
-          .get({ recordId, readsFingerprint: true });
+          .get({ recordId, readsFingerprint: true, readsPrice: true });
         // A slow read must not put a replaced holder's request back.
         if (holder.current === capabilities) show(next);
       },
@@ -288,11 +293,13 @@ function reportFailure(cause: unknown) {
  */
 export function ApprovalOwners({
   capabilities,
+  ui,
   agentId,
   sessionId,
   children,
 }: Readonly<{
   capabilities: CapabilityDirectory | undefined;
+  ui?: Pick<HostUi, "reportApprovalPreview"> | undefined;
   agentId: string;
   sessionId: string;
   children: ReactNode;
@@ -318,6 +325,16 @@ export function ApprovalOwners({
     for (const read of reads.current) read();
   }, []);
   const store = useParakeetInteractions();
+  const { approvals: queue } = useSyncExternalStore(
+    store.subscribe,
+    store.snapshot,
+  );
+  const views = useContext(GroveViews);
+  const credit = useApprovalPreview(
+    ui,
+    queue.current,
+    views?.value !== "approvals",
+  );
   // One toast for the conversation, however many of its records fail.
   const told = useRef(false);
   const onUnread = useCallback(
@@ -408,7 +425,9 @@ export function ApprovalOwners({
               onView={see}
             />
           ))}
-      {children}
+      <ApprovalCreditContext.Provider value={credit}>
+        {children}
+      </ApprovalCreditContext.Provider>
     </>
   );
 }
@@ -431,6 +450,7 @@ const rowText = (text: string) => visibleApprovalText(oneApprovalLine(text));
  */
 export function ApprovalRequestCard({
   view,
+  ui,
   capabilities,
   placement,
   onMoved,
@@ -438,6 +458,7 @@ export function ApprovalRequestCard({
   notify,
 }: Readonly<{
   view: ApprovalView;
+  ui?: Pick<HostUi, "reportApprovalPreview"> | undefined;
   capabilities: CapabilityDirectory;
   /** Changes whenever this row may have moved under the pointer. */
   placement: string;
@@ -454,6 +475,7 @@ export function ApprovalRequestCard({
     onChanged,
     notify,
   });
+  const credit = useApprovalPreview(ui, card, open);
   const drawn = useSyncExternalStore(
     card?.subscribe ?? noSubscription,
     card?.snapshot ?? noCard,
@@ -464,7 +486,7 @@ export function ApprovalRequestCard({
   moved.current = onMoved;
   useLayoutEffect(() => {
     moved.current();
-  }, [open, step, details, whole]);
+  }, [open, step, details, whole, credit?.text]);
   useLayoutEffect(() => {
     // A folded row asks nothing but the request itself.
     if (!open) card?.dispatch({ type: "back" });
@@ -489,10 +511,15 @@ export function ApprovalRequestCard({
   );
   // The input's first values say who or what it is about before anything opens.
   const about = [
+    ...(view.priceMilliunits === undefined
+      ? []
+      : [approvalCostText(view.priceMilliunits)]),
     ...(record.description.fields ?? [])
       .slice(0, 3)
       .map(({ label, value }) => `${label}: ${value}`),
-    record.description.summary ?? "",
+    (view.priceMilliunits === undefined
+      ? record.description.summary
+      : approvalSummaryWithoutPrice(record.description)) ?? "",
   ]
     .filter((part) => part !== "")
     .map(rowText)
@@ -578,13 +605,15 @@ export function ApprovalRequestCard({
       </div>
       {open && view.canAnswer && card !== undefined ? (
         <div className="px-3 pb-2">
-          <ApprovalCard
-            key={card.key}
-            card={card}
-            onLeave={() => {
-              setOpen(false);
-            }}
-          />
+          <ApprovalCreditContext.Provider value={credit}>
+            <ApprovalCard
+              key={card.key}
+              card={card}
+              onLeave={() => {
+                setOpen(false);
+              }}
+            />
+          </ApprovalCreditContext.Provider>
         </div>
       ) : null}
     </article>

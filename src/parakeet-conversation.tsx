@@ -552,6 +552,7 @@ export function ParakeetConversation({
         ) : null}
         <ApprovalOwners
           key={draftIdentity.sessionId}
+          ui={ui ?? undefined}
           capabilities={capabilities}
           agentId={draftIdentity.agentId}
           sessionId={draftIdentity.sessionId}
