@@ -105,7 +105,9 @@ function WebsiteRow({
               </span>
             }
             trailing={
-              conversation.held ? (
+              conversation.closed ? (
+                <span className="text-xs">Closed</span>
+              ) : conversation.held ? (
                 <span className="text-xs">
                   {conversation.heldByYou
                     ? "You're replying"

@@ -6,6 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createQueryClient } from "@fungi.computer/agar/query";
 import { GroveApp } from "../src/grove-app.js";
 import { createApprovalsFixture } from "./approvals-fixture.js";
+import { discordFollowCards } from "./discord-follow-fixture.js";
 import "@fungi.computer/parakeet/styles.css";
 
 export default { title: "Grove approvals" } satisfies StoryDefault;
@@ -109,4 +110,19 @@ export const SiteStandingPermission: Story = () => (
 
 export const ForkStandingPermission: Story = () => (
   <Frame create={() => standingApproval("fork")} />
+);
+
+/** A followed Discord channel's two cards: a first draft, and a second try. */
+export const DiscordFollow: Story = () => (
+  <Frame
+    create={() => {
+      const fixture = createApprovalsFixture();
+      fixture.capabilities.provide(approvals, {
+        ...fixture.handle,
+        list: () =>
+          Promise.resolve({ items: discordFollowCards(), nextCursor: null }),
+      });
+      return fixture;
+    }}
+  />
 );

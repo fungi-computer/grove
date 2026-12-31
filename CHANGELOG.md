@@ -1,5 +1,34 @@
 # @fungi.computer/grove
 
+## 0.54.0
+
+### Minor Changes
+
+- Changes since 0.53.3:
+
+  - feat(discord): make an approval show the question and always work or say why
+  - feat(discord): tell the owner of a draft or a failed reply and list cases
+  - fix(channels): close the conversation a lowered channel replaces
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.62.0
+  - @fungi.computer/approvals@0.9.0
+  - @fungi.computer/darkroom@0.17.9
+  - @fungi.computer/parakeet@0.38.0
+  - @fungi.computer/session-wire@0.3.4
+  - @fungi.computer/shiitake-extensions@0.21.0
+  - @fungi.computer/shiitake@0.36.0
+  - @fungi.computer/agar-browser@0.6.10
+  - @fungi.computer/knapsack@0.6.31
+
 ## 0.53.3
 
 ### Patch Changes

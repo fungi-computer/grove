@@ -57,13 +57,15 @@ export function WebsiteConversation({
     >
       <div className="flex min-h-8 items-center gap-2 border-b border-base-300 px-2">
         <span className="min-w-0 flex-1 text-sm">
-          {conversation.heldByYou
-            ? "You're replying. The Agent is paused."
-            : conversation.held
-              ? `${conversation.heldByName ?? "A teammate"} is replying.`
-              : "The Agent is replying. Take over to answer as yourself."}
+          {conversation.closed
+            ? "Closed. Answer in the newer conversation with this name."
+            : conversation.heldByYou
+              ? "You're replying. The Agent is paused."
+              : conversation.held
+                ? `${conversation.heldByName ?? "A teammate"} is replying.`
+                : "The Agent is replying. Take over to answer as yourself."}
         </span>
-        {canManage ? (
+        {canManage && !conversation.closed ? (
           <Button
             size="xs"
             disabled={action.isPending}
