@@ -1,5 +1,14 @@
 # @fungi.computer/grove
 
+## 0.55.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/shiitake@0.36.12
+  - @fungi.computer/parakeet@0.39.8
+  - @fungi.computer/shiitake-extensions@0.23.9
+
 ## 0.55.7
 
 ### Patch Changes
