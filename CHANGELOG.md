@@ -1,5 +1,25 @@
 # @fungi.computer/grove
 
+## 0.55.5
+
+### Patch Changes
+
+- Changes since 0.55.4:
+
+  - fix(grove): rebind surviving chats to current Computer access
+  - fix(grove): keep the draft when the first Computer appears
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.67.1
+  - @fungi.computer/parakeet@0.39.5
+  - @fungi.computer/agar-browser@0.7.5
+  - @fungi.computer/darkroom@0.17.17
+  - @fungi.computer/knapsack@0.7.7
+  - @fungi.computer/session-wire@0.3.12
+  - @fungi.computer/shiitake@0.36.9
+  - @fungi.computer/shiitake-extensions@0.23.6
+
 ## 0.55.4
 
 ### Patch Changes

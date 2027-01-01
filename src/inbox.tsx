@@ -108,6 +108,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -241,12 +242,8 @@ const chatKey = (agentId: string, sessionId: string) =>
 
 export function InboxApp(props: InboxProps): React.JSX.Element {
   useAppContext(props.connection);
-  return (
-    <RoutedInbox
-      key={JSON.stringify(queryKeys.of(props.connection))}
-      {...props}
-    />
-  );
+  // A Computer changes query scope, not the conversation being typed into.
+  return <RoutedInbox key={props.connection?.identity.surfaceId} {...props} />;
 }
 
 /** What a host's refusal to change an Agent's extensions means, in plain words. */
@@ -578,6 +575,17 @@ function ConnectedInbox({
           },
     [besideOpener],
   );
+  const computerId = appContext?.computerId ?? null;
+  const boundComputer = useRef(computerId);
+  useLayoutEffect(() => {
+    if (boundComputer.current === computerId) return;
+    boundComputer.current = computerId;
+    // The App surface and its composers survive a Computer change. Only the
+    // opening owner's host transport belongs to the replaced Computer scope.
+    conversationView?.rebind();
+    besideOpener?.rebind();
+  }, [besideOpener, computerId, conversationView]);
+
   const openBeside = useCallback(
     (target: NonNullable<RowV1["open"]>) => {
       const param = (key: string) =>

@@ -1,7 +1,15 @@
 import type { ConversationCodeUnavailable } from "@fungi.computer/parakeet/conversation-view";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AppRoot } from "@fungi.computer/agar";
+import { useAppContext } from "@fungi.computer/agar/react";
 import {
   channelsPersonalManage,
   type AppWebsiteConversation,
@@ -29,13 +37,32 @@ export function useWebsiteInbox(
     sessionId: string;
   }> | null>(null);
   const [open, setOpen] = useState<OpenConversation | null>(null);
-  const { canRead, rows, loading, failed } = useWebsiteConversations(app);
+  const { canRead, rows, loading, failed, hasReadMetadata } =
+    useWebsiteConversations(app);
   const canManage = app?.capabilities.has(channelsPersonalManage) === true;
-  const selected = rows.find(
+  const found = rows.find(
     (row) =>
       row.bindingId === selection?.bindingId &&
       row.conversation.sessionId === selection.sessionId,
   );
+  // A selected conversation does not disappear while its Computer-scoped
+  // directory reloads. Keep only the selected view's last authorized metadata;
+  // a successful new read or a revoked grant is authoritative immediately.
+  const lastSelected = useRef<WebsiteInboxRow>();
+  const metadataUnavailable =
+    selection !== null && !hasReadMetadata(selection.bindingId);
+  if (found !== undefined || !canRead || !metadataUnavailable)
+    lastSelected.current = found;
+  const retained = lastSelected.current;
+  const selected =
+    found ??
+    (metadataUnavailable &&
+    retained?.bindingId === selection.bindingId &&
+    retained.conversation.sessionId === selection.sessionId
+      ? retained
+      : undefined);
+  const computerId = useAppContext(app)?.computerId ?? null;
+  const boundComputer = useRef(computerId);
   const opening = useMemo(
     () =>
       app === null
@@ -60,6 +87,11 @@ export function useWebsiteInbox(
   useEffect(() => {
     if (!canRead) opening?.clear();
   }, [canRead, opening]);
+  useLayoutEffect(() => {
+    if (boundComputer.current === computerId) return;
+    boundComputer.current = computerId;
+    if (canRead) opening?.rebind();
+  }, [canRead, computerId, opening]);
   const action = useMutation({
     mutationFn: (
       intent: {
@@ -125,6 +157,7 @@ export function useWebsiteInbox(
   const clear = useCallback(() => {
     opening?.clear();
     setSelection(null);
+    lastSelected.current = undefined;
     setOpen(null);
     action.reset();
   }, [opening, action.reset]);

@@ -66,6 +66,12 @@ export function useWebsiteConversations(app: AppRoot | null) {
   return {
     canRead,
     rows,
+    // Availability belongs to this binding's read, not another website's
+    // pending/failed page. A successful directory omission is also definitive.
+    hasReadMetadata: (bindingId: string): boolean => {
+      const index = websites.findIndex((site) => site.bindingId === bindingId);
+      return index < 0 ? directory.isSuccess : pages[index].isSuccess;
+    },
     loading:
       canRead && (directory.isPending || pages.some((page) => page.isPending)),
     failed:
