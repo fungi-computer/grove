@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/grove",
-  "version": "0.55.9",
+  "version": "0.55.10",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit",
     "lint": "eslint src workbench test backend .ladle --max-warnings=0"
@@ -13,7 +13,7 @@
     "@fungi.computer/darkroom": "0.17.19",
     "@fungi.computer/knapsack": "0.7.9",
     "@fungi.computer/maosaico": "0.3.8",
-    "@fungi.computer/parakeet": "0.39.9",
+    "@fungi.computer/parakeet": "0.39.10",
     "@fungi.computer/shiitake": "0.36.13",
     "@fungi.computer/sigils": "0.5.0",
     "@fungi.computer/sprite": "0.2.7",
@@ -29,7 +29,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "zod": "4.4.3",
-    "@fungi.computer/shiitake-extensions": "0.23.10",
+    "@fungi.computer/shiitake-extensions": "0.24.0",
     "@fungi.computer/gills": "0.4.3",
     "@fungi.computer/session-wire": "0.3.15",
     "@fungi.computer/agar-browser": "0.7.7"
