@@ -2,6 +2,7 @@ import { failureMessage } from "@fungi.computer/agar/errors";
 import { ConversationCodeUnavailable } from "@fungi.computer/parakeet/conversation-view";
 import { Button } from "@fungi.computer/caps/components/button";
 import { lostModuleReason } from "./lost-module.js";
+import { ShiitakeError } from "@fungi.computer/session-wire";
 
 /** The conversation owner's import failure, with the same cause as lazy UI. */
 export function conversationFailureMessage(
@@ -16,6 +17,12 @@ export function conversationFailureMessage(
 export function conversationStartFailure(
   cause: unknown,
 ): string | ConversationCodeUnavailable {
+  if (
+    cause instanceof ShiitakeError &&
+    cause.boundary === "contract" &&
+    cause.cause === "rejected"
+  )
+    return cause.message;
   return cause instanceof ConversationCodeUnavailable
     ? cause
     : failureMessage("The conversation could not be started", cause);

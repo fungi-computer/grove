@@ -2140,6 +2140,7 @@ export function createGroveFixture(
         expression: "normal",
         renderStyle: "plain",
       },
+      hosting: "hosted" as const,
       sessionOperations,
     },
     {
@@ -2152,12 +2153,14 @@ export function createGroveFixture(
         expression: "normal",
         renderStyle: "plain",
       },
+      hosting: "hosted" as const,
       sessionOperations,
     },
     {
       agentId: "maker",
       name: "Maker",
       avatar: seededAvatar("maker"),
+      hosting: "hosted" as const,
       sessionOperations,
     },
   ];
@@ -2167,6 +2170,7 @@ export function createGroveFixture(
       agentId: "shiitake",
       name: "Shiitake",
       avatar: starterAgentAvatar,
+      hosting: "hosted" as const,
       sessionOperations,
     });
   const now = Date.now();
@@ -2457,6 +2461,7 @@ export function createGroveFixture(
           avatar:
             avatar ??
             seededAvatar(`created-${String(createdAgents.length + 1)}`),
+          hosting: "hosted" as const,
           sessionOperations,
         };
         createdAgents.push(agent);

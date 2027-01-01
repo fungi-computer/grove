@@ -847,7 +847,7 @@ function ConnectedInbox({
         : undefined;
       if (agent) void startConversation(agent.agentId);
       else {
-        setCreation("agent");
+        setCreation(agents.some(converses) ? "session" : "agent");
       }
     }
   }, [
@@ -985,7 +985,7 @@ function ConnectedInbox({
   const startAgent: AppAgent | undefined =
     conversationAgents.find(
       (agent) => agent.agentId === (startAgentId ?? agentFilterId),
-    ) ?? conversationAgents.at(0);
+    ) ?? defaultAgent(conversationAgents);
   const canStart = canWriteAgent && startAgent !== undefined;
   const requestAgentAccess = () => {
     requestAccess(connection?.ui, { agents: groveAgentAccess });
@@ -1585,7 +1585,7 @@ function ConnectedInbox({
       inboxFailed ||
       error ||
       listed > 0 ||
-      startAgent === undefined ||
+      startAgent?.hosting !== "hosted" ||
       !canWriteAgent ||
       startingAgentId !== null
     )
@@ -1641,14 +1641,15 @@ function ConnectedInbox({
     if (recentOverall !== null) {
       resumedRecent.current = true;
       selectSession(recentOverall.agentId, recentOverall.sessionId);
-    } else if (startAgent !== undefined && canWriteAgent) {
+    } else if (startAgent?.hosting === "hosted" && canWriteAgent) {
       autoStarted.current = true;
       // The person asked to write, so the composer comes into view.
       setNavOpen(false);
       void startConversation(startAgent.agentId, "auto");
-    } else setCreation("agent");
+    } else setCreation(conversationAgents.length > 0 ? "session" : "agent");
   }, [
     canWriteAgent,
+    conversationAgents.length,
     connection,
     directoryLoading,
     loadingSessions,
@@ -1664,7 +1665,7 @@ function ConnectedInbox({
   ]);
 
   // The top bar's Quick chat names whose chat it wants, and for a composer:
-  // that chat, else the Agent's latest, else a new one with the first Agent.
+  // that chat, else the Agent's latest, else a new one with a hosted Agent.
   // With no chat named, that Agent's chat already in view stays.
   const composerAsked = useRef<string | null>(null);
   useEffect(() => {
@@ -1708,9 +1709,16 @@ function ConnectedInbox({
       selectSession(latest.agentId, latest.sessionId, true);
       return;
     }
-    // A deleted chat that leaves none behind starts over with the first Agent.
-    const target = sessionId === undefined ? (named ?? first) : first;
-    if (!target || !canWriteAgent) return;
+    // A named Agent is an automatic start too, not the person's explicit choice.
+    const target =
+      sessionId === undefined && named
+        ? (defaultAgent([named]) ?? first)
+        : first;
+    if (!target) {
+      setCreation(conversationAgents.length > 0 ? "session" : "agent");
+      return;
+    }
+    if (!canWriteAgent) return;
     // The Team's very first chat opens as it does on its own, greeting and all.
     autoStarted.current = true;
     const cause = sessions.length === 0 ? "auto" : "person";
@@ -1719,6 +1727,7 @@ function ConnectedInbox({
     agents,
     canWriteAgent,
     connection,
+    conversationAgents.length,
     directoryLoading,
     inboxFailed,
     loadingSessions,

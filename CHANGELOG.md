@@ -1,5 +1,25 @@
 # @fungi.computer/grove
 
+## 0.55.7
+
+### Patch Changes
+
+- Changes since 0.55.6:
+
+  - fix(grove): keep Quick chat automatic starts hosted
+  - fix(grove): explain why linked conversations cannot open
+  - fix(grove): keep automatic conversations on hosted Agents
+
+- Updated dependencies
+  - @fungi.computer/agar@0.68.1
+  - @fungi.computer/agar-browser@0.7.7
+  - @fungi.computer/darkroom@0.17.19
+  - @fungi.computer/knapsack@0.7.9
+  - @fungi.computer/parakeet@0.39.7
+  - @fungi.computer/session-wire@0.3.14
+  - @fungi.computer/shiitake@0.36.11
+  - @fungi.computer/shiitake-extensions@0.23.8
+
 ## 0.55.6
 
 ### Patch Changes

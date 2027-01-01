@@ -9,7 +9,17 @@
         "$TURBO_ROOT$/tooling/deployment/caught-error.mjs",
       ],
     },
+    "lint": {
+      "dependsOn": ["^build", "build", "@fungi.computer/tourtois#build"],
+    },
+    "test": {
+      "dependsOn": ["build", "@fungi.computer/tourtois#build"],
+    },
+    "test:unit": {
+      "dependsOn": ["build", "@fungi.computer/tourtois#build"],
+    },
     "typecheck": {
+      "dependsOn": ["build", "@fungi.computer/tourtois#build"],
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/tooling/deployment/journey/{surface-driver.ts,error-text.d.mts}",

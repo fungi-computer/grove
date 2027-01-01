@@ -349,11 +349,11 @@ export function converses(agent: AppAgent): boolean {
   );
 }
 
-/** The Team owner's default Agent: the starter, or the first one they own. */
+/** Only a hosted Agent can be chosen without the person's explicit choice. */
 export function defaultAgent(
   agents: readonly AppAgent[],
 ): AppAgent | undefined {
-  return agents.find(converses);
+  return agents.find((agent) => agent.hosting === "hosted" && converses(agent));
 }
 
 export function agentLabel(agent: AppAgent): string {
