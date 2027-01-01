@@ -2,18 +2,13 @@ import type { ApprovalView } from "@fungi.computer/approvals";
 
 const draft =
   "Thanks for telling us. Could you say which version you are installing? We have not reproduced this yet.";
-const report = {
-  caseByAgent: "Download stops at 80 percent",
-  impactByAgent: "A visitor cannot finish installing.",
-  observedByAgent: "The progress bar stops and no error is shown.",
-};
 
 /**
  * A followed reply's card as the Team presents it to its owner: a made-up
  * question, no Discord. `summary` is set from the second card on.
  */
 function card(digit: string, summary?: string): ApprovalView {
-  const inputJson = JSON.stringify({ reply: draft, ...report });
+  const inputJson = JSON.stringify({ reply: draft });
   const now = Date.now();
   return {
     record: {
