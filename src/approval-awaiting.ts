@@ -1,7 +1,11 @@
 import { approvals } from "@fungi.computer/agar/approvals";
 import { AppError, failureMessage } from "@fungi.computer/agar/errors";
 import type { CapabilityDirectory } from "@fungi.computer/agar";
-import type { ApprovalRecord, ApprovalView } from "@fungi.computer/approvals";
+import {
+  approvalNeedsCredit,
+  type ApprovalRecord,
+  type ApprovalView,
+} from "@fungi.computer/approvals";
 import { visibleApprovalText } from "@fungi.computer/approvals/text";
 import { sessionKey } from "./inbox-identity.js";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -98,6 +102,7 @@ export function useWaitingRecordIds(
       try {
         const page = await directory.require(approvals).list({
           state: "pending",
+          requesterSession: { agentId, sessionId },
           limit: 100,
           readsFingerprint: true,
           readsPrice: true,
@@ -141,6 +146,8 @@ const ENDED_SHOWN_MS = 6000;
 /** One approved request of this Session that has no result yet. */
 export type WorkingRecord = Readonly<{
   record: ApprovalRecord;
+  /** Current member-bound retry rights and the original enforced price. */
+  view?: ApprovalView;
   /** When it was approved: the change time first seen, kept across later ones. */
   since: number;
   /** It ended badly and is still shown: refused by the host, or lost. */
@@ -217,11 +224,15 @@ function followWork(
     listeners.onChange(
       [...followed.values()].filter((entry) => entry !== null),
     );
-    const due = [...followed.values()].some((entry) => !entry?.ended);
+    const due = [...followed.values()].some(
+      (entry) =>
+        entry?.ended === undefined || approvalNeedsCredit(entry.record),
+    );
     if (due && timer === undefined)
       timer = setInterval(() => {
         for (const [recordId, entry] of followed)
-          if (!entry?.ended) void read(recordId);
+          if (entry?.ended === undefined || approvalNeedsCredit(entry.record))
+            void read(recordId);
       }, POLL_MS);
     else if (!due) {
       clearInterval(timer);
@@ -268,7 +279,8 @@ function followWork(
   }
 
   /** Take one view of a record, from a list, a read or an answer. */
-  function see({ record }: ApprovalView) {
+  function see(view: ApprovalView) {
+    const { record } = view;
     const { recordId, state } = record;
     if (
       record.requester.agentId !== agentId ||
@@ -277,29 +289,36 @@ function followWork(
     )
       return;
     const held = followed.get(recordId);
+    const entry = {
+      record,
+      view,
+      since:
+        held !== undefined &&
+        held !== null &&
+        held.record.creditRetry === record.creditRetry
+          ? held.since
+          : record.updatedAt,
+    };
     if (isWorking(state)) {
-      followed.set(recordId, {
-        record,
-        since: held?.since ?? record.updatedAt,
-      });
+      followed.set(recordId, entry);
+    } else if (approvalNeedsCredit(record)) {
+      // This is the existing work card's recovery, not a transient toast. Keep
+      // reading its member-bound view so a retry in another window is seen.
+      answered(recordId);
+      followed.set(recordId, { ...entry, ended: "refused" });
     } else if (held === undefined) {
       return;
     } else if (state === "pending" || state === "requested") {
-      // Still a question: its card owns it.
       followed.delete(recordId);
+    } else if (state === "outcome_unknown") {
+      answered(recordId);
+      linger(entry, "unknown");
     } else {
-      // A request answered elsewhere can end before any read saw it running.
-      const entry = { record, since: held?.since ?? record.updatedAt };
-      if (state === "outcome_unknown") {
-        answered(recordId);
-        linger(entry, "unknown");
-      } else {
-        finish(recordId);
-        const cut = state === "denied" || state === "withdrawn";
-        if (cut && active && refusal(record) !== undefined) {
-          listeners.onDenied(record);
-          linger(entry, "refused");
-        }
+      finish(recordId);
+      const cut = state === "denied" || state === "withdrawn";
+      if (cut && active && refusal(record) !== undefined) {
+        listeners.onDenied(record);
+        linger(entry, "refused");
       }
     }
     publish();
@@ -336,20 +355,28 @@ function followWork(
       publish();
       void read(recordId);
     },
-    /** Once: what was approved before this conversation opened. */
+    /** Recover working rows once, then typed credit denials on the existing pending-list poll. */
     async seed() {
-      if (seeded || seeding || !directory.has(approvals)) return;
+      if (seeding || !directory.has(approvals)) return;
       seeding = true;
       try {
         const pages = await Promise.all(
-          workingStates.map((state) =>
-            directory.require(approvals).list({
+          [...(seeded ? [] : workingStates), "denied" as const].map((state) => {
+            const input = {
               state,
+              requesterSession: { agentId, sessionId },
               limit: 100,
               readsFingerprint: true,
               readsPrice: true,
-            }),
-          ),
+            } as const;
+            const capability = directory.require(approvals);
+            if (state === "denied")
+              return capability.list({
+                ...input,
+                refusalCode: "credit_required",
+              });
+            return capability.list(input);
+          }),
         );
         seeded = true;
         answered("list");

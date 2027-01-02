@@ -1,3 +1,5 @@
+import { useCreditNoticeFacts } from "@fungi.computer/agar/react";
+import type { CreditNoticeFacts } from "@fungi.computer/agar/failure";
 import type { AgentModelList } from "@fungi.computer/shiitake/model-list";
 import type { ModelPreference } from "@fungi.computer/session-wire/model-preference";
 import almanacClient from "@fungi.computer/shiitake-extensions/almanac/client";
@@ -291,6 +293,8 @@ export function hostFactsFor(
     ui: Pick<AppRoot["ui"], "openSetup" | "openTeamBilling" | "notify">;
     context: AppRoot["context"];
   }> | null,
+  creditNotice?: CreditNoticeFacts,
+  refreshCreditNotice?: () => void,
 ) {
   const ui = host?.ui ?? null;
   const connectModel =
@@ -303,11 +307,12 @@ export function hostFactsFor(
           });
   return {
     connectModel,
+    creditNotice,
     addCredit:
-      ui === null
+      ui === null || creditNotice?.canAddCredit !== true
         ? undefined
         : () => {
-            openBilling(ui);
+            openBilling(ui, refreshCreditNotice);
           },
     modelSetup:
       models === undefined || models === "unknown"
@@ -433,10 +438,12 @@ export function ParakeetConversation({
     },
     [session],
   );
+  const { facts: creditNotice, refresh: refreshCreditNotice } =
+    useCreditNoticeFacts(connection?.ui, true);
   // What the host knows, so the conversation can speak plainly before a run fails.
   const hostFacts = useMemo(
     () => ({
-      ...hostFactsFor(models, connection),
+      ...hostFactsFor(models, connection, creditNotice, refreshCreditNotice),
       model: effectiveModel,
       defaultModel:
         defaultModel?.session === session ? defaultModel.model : undefined,
@@ -456,6 +463,8 @@ export function ParakeetConversation({
     [
       models,
       connection,
+      creditNotice,
+      refreshCreditNotice,
       ui,
       effectiveModel,
       defaultModel,

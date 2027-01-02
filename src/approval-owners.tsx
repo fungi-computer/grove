@@ -1,3 +1,9 @@
+import {
+  describeCreditRefusal,
+  type CreditNoticeFacts,
+  type CreditRefusalSubject,
+} from "@fungi.computer/agar/failure";
+import { useCreditNoticeFacts } from "@fungi.computer/agar/react";
 import * as Redacted from "effect/Redacted";
 import {
   oneApprovalLine,
@@ -8,10 +14,11 @@ import {
 import { approvals } from "@fungi.computer/agar/approvals";
 import { failureMessage } from "@fungi.computer/agar/errors";
 import type { CapabilityDirectory, HostUi } from "@fungi.computer/agar";
-import { useApprovalPreview } from "./approval-preview.js";
+import { useApprovalCredit, useApprovalPreview } from "./approval-preview.js";
 import { GroveViews } from "./grove-views.js";
 import {
   MAX_APPROVAL_DENIAL_NOTE_LENGTH,
+  approvalNeedsCredit,
   approvalDisplayText,
   type ApprovalRecord,
   type ApprovalView,
@@ -79,7 +86,33 @@ export function deniedMessage(record: ApprovalRecord): string | undefined {
   return `${approvalWorkName(record)} ${refused.ended}. ${refused.cause}`.trim();
 }
 
-/** What a card says of work that ended badly. */
+/** Host actions and read-only credit facts accepted by the existing approval cards. */
+export type ApprovalUi = Pick<
+  HostUi,
+  "reportApprovalPreview" | "creditNoticeFacts"
+> &
+  Partial<Pick<HostUi, "openTeamBilling">>;
+
+function creditSubject(
+  record: ApprovalRecord,
+): CreditRefusalSubject | undefined {
+  if (record.operation === "generateVideo") return "video";
+  if (record.operation === "generateImage") return "picture";
+  return undefined;
+}
+function creditWords(
+  entry: WorkingRecord,
+  facts: CreditNoticeFacts | undefined,
+) {
+  return describeCreditRefusal({
+    subject: creditSubject(entry.record),
+    priceMilliunits: entry.view?.priceMilliunits,
+    facts,
+    cause: entry.record.refusalDetail,
+    beforeProvider: true,
+  });
+}
+
 function endedWords({ record, ended }: WorkingRecord) {
   if (ended === undefined) return undefined;
   if (ended === "unknown")
@@ -299,7 +332,7 @@ export function ApprovalOwners({
   children,
 }: Readonly<{
   capabilities: CapabilityDirectory | undefined;
-  ui?: Pick<HostUi, "reportApprovalPreview"> | undefined;
+  ui?: ApprovalUi | undefined;
   agentId: string;
   sessionId: string;
   children: ReactNode;
@@ -376,6 +409,81 @@ export function ApprovalOwners({
     sessionId,
     { onDenied, onUnread: onUnchecked },
   );
+  const { facts: creditFacts, refresh: refreshCredit } = useCreditNoticeFacts(
+    ui,
+    records.some(({ record }) => approvalNeedsCredit(record)),
+  );
+  const creditRecords = records.filter(({ record }) =>
+    approvalNeedsCredit(record),
+  );
+  const creditRecord =
+    creditRecords.length === 1 ? creditRecords[0]?.record : undefined;
+  const creditRecordId = creditRecord?.recordId;
+  const creditRevision = creditRecord?.revision;
+  const creditReference = useMemo(
+    () =>
+      creditRecordId === undefined || creditRevision === undefined
+        ? undefined
+        : { recordId: creditRecordId, revision: creditRevision },
+    [creditRecordId, creditRevision],
+  );
+  const creditSentence = useApprovalCredit(ui, creditReference);
+  const retrying = useRef(new Set<string>());
+  const [creditErrors, setCreditErrors] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
+  const [retryingIds, setRetryingIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const setCreditError = useCallback(
+    (id: string, message: string | undefined) => {
+      setCreditErrors((before) => {
+        const next = new Map(before);
+        if (message === undefined) next.delete(id);
+        else next.set(id, message);
+        return next;
+      });
+    },
+    [],
+  );
+  const retryCredit = useCallback(
+    async (entry: WorkingRecord) => {
+      const view = entry.view;
+      const id = entry.record.recordId;
+      if (
+        capabilities === undefined ||
+        !view?.canAnswer ||
+        view.fingerprint === undefined ||
+        retrying.current.has(id)
+      )
+        return;
+      retrying.current.add(id);
+      setRetryingIds(new Set(retrying.current));
+      setCreditError(id, undefined);
+      try {
+        const result = await capabilities.require(approvals).answer({
+          recordId: id,
+          expectedRevision: entry.record.revision,
+          fingerprint: view.fingerprint,
+          decision: "approve",
+        });
+        if (result.kind === "answered") see(result.view);
+        else
+          setCreditError(
+            id,
+            result.refusalDetail ??
+              approvalRefusal(result.reason, "approve", result.stands),
+          );
+      } catch (cause) {
+        setCreditError(id, failureMessage(answerFailure, cause));
+      } finally {
+        retrying.current.delete(id);
+        setRetryingIds(new Set(retrying.current));
+        refreshCredit();
+      }
+    },
+    [capabilities, see, setCreditError, refreshCredit],
+  );
   const onListed = useCallback(() => {
     seed();
     readAgain();
@@ -396,14 +504,89 @@ export function ApprovalOwners({
   }, [ids, follow]);
   useEffect(() => {
     store.showWork(
-      records.map((entry) => ({
-        key: entry.record.recordId,
-        name: approvalWorkName(entry.record),
-        since: entry.since,
-        ended: endedWords(entry),
-      })),
+      [...records]
+        .sort(
+          (a, b) =>
+            Number(approvalNeedsCredit(b.record)) -
+            Number(approvalNeedsCredit(a.record)),
+        )
+        .map((entry) => {
+          const copy = approvalNeedsCredit(entry.record)
+            ? creditWords(entry, creditFacts)
+            : undefined;
+          const error = creditErrors.get(entry.record.recordId);
+          return {
+            key: entry.record.recordId,
+            name: copy?.title ?? approvalWorkName(entry.record),
+            since: entry.since,
+            ended:
+              copy === undefined
+                ? endedWords(entry)
+                : {
+                    tone: "error" as const,
+                    words: [
+                      (entry.record.recordId === creditRecordId
+                        ? creditSentence
+                        : undefined) ?? copy.message,
+                      copy.payerMessage,
+                      error,
+                    ]
+                      .filter(Boolean)
+                      .join(" "),
+                  },
+            actions:
+              copy === undefined
+                ? undefined
+                : [
+                    ...(copy.action === "billing" &&
+                    ui?.openTeamBilling !== undefined
+                      ? [
+                          {
+                            label: "Add credit",
+                            onSelect: () => {
+                              void ui.openTeamBilling?.().then(
+                                () => {
+                                  refreshCredit();
+                                },
+                                () => {
+                                  setCreditError(
+                                    entry.record.recordId,
+                                    "Billing could not be opened. Try opening this Team's Billing from the desktop.",
+                                  );
+                                },
+                              );
+                            },
+                          },
+                        ]
+                      : []),
+                    ...(entry.view?.canAnswer === true
+                      ? [
+                          {
+                            label: "Try again",
+                            disabled: retryingIds.has(entry.record.recordId),
+                            onSelect: () => {
+                              void retryCredit(entry);
+                            },
+                          },
+                        ]
+                      : []),
+                  ],
+          };
+        }),
     );
-  }, [records, store]);
+  }, [
+    records,
+    store,
+    creditFacts,
+    creditRecordId,
+    creditSentence,
+    creditErrors,
+    retryingIds,
+    retryCredit,
+    refreshCredit,
+    setCreditError,
+    ui,
+  ]);
   useEffect(
     () => () => {
       store.showWork([]);
@@ -458,7 +641,7 @@ export function ApprovalRequestCard({
   notify,
 }: Readonly<{
   view: ApprovalView;
-  ui?: Pick<HostUi, "reportApprovalPreview"> | undefined;
+  ui?: ApprovalUi | undefined;
   capabilities: CapabilityDirectory;
   /** Changes whenever this row may have moved under the pointer. */
   placement: string;

@@ -9,17 +9,23 @@ export const usageNotice = "grove-chat-usage";
 /** Open the host's billing; the desktop says so when it cannot. */
 export function openBilling(
   ui: Pick<AppRoot["ui"], "openTeamBilling" | "notify">,
+  onOpened?: () => void,
 ): void {
   void ui
     .openTeamBilling()
-    .catch((cause: unknown) => {
-      console.error("Chat Billing navigation failed", cause);
-      return ui.notify(
-        failureNotice("Billing could not be opened", cause, {
-          reach: "desktop",
-        }),
-      );
-    })
+    .then(
+      () => {
+        onOpened?.();
+      },
+      (cause: unknown) => {
+        console.error("Chat Billing navigation failed", cause);
+        return ui.notify(
+          failureNotice("Billing could not be opened", cause, {
+            reach: "desktop",
+          }),
+        );
+      },
+    )
     .catch((cause: unknown) => {
       console.error("Chat Billing notice failed", cause);
     });

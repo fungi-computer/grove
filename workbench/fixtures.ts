@@ -1139,7 +1139,7 @@ function previewSession(
             content: [
               {
                 type: "text",
-                text: "This model needs more credit than your Team has. Add credit or start Microdose in [Billing](https://hub.example/teams/demo/billing#team-billing), or pick a smaller model such as Luna.",
+                text: "Your Team is out of credit.",
               },
             ],
             stopReason: "error",
@@ -2076,6 +2076,9 @@ export function createGroveFixture(
       onStatusAction: () => () => undefined,
       requestAppPermissions: () => Promise.resolve("declined" as const),
       openTeamBilling: openBilling,
+      // This story is an eligible payer; no App Billing read grant or balance.
+      creditNoticeFacts: () =>
+        Promise.resolve({ canAddCredit: scenario === "credit-refused" }),
       requestComputerChoice: () => Promise.reject(new Error("No picker")),
       requestBrowserAction: (action) => {
         if (scenario !== "chat-media" || action.kind !== "saveFile")

@@ -13,32 +13,23 @@ const open = new WeakMap<Ui, Map<object, PreviewOwner>>();
 const nothing = () => undefined;
 const silent = () => nothing;
 
-/** Report only cards actually drawn, never the first pending record in a list. */
-export function useApprovalPreview(
+/** Share the host's card-bound credit projection, including a refused card. */
+export function useApprovalCredit(
   ui: Pick<HostUi, "reportApprovalPreview"> | undefined,
-  card: ApprovalCardController | undefined,
-  shown: boolean,
+  reference: Pick<ApprovalPreview, "recordId" | "revision"> | undefined,
 ) {
   const [credit, setCredit] = useState<
     Readonly<{ key: object; text: string }> | undefined
   >(undefined);
-  const drawn = useSyncExternalStore(
-    card?.subscribe ?? silent,
-    card?.snapshot ?? nothing,
-  );
-  const preview =
-    shown && drawn?.state.step !== "sending" && drawn?.state.step !== "over"
-      ? card?.preview
-      : undefined;
-  const key = useMemo(() => ({ ui, preview }), [ui, preview]);
+  const key = useMemo(() => ({ ui, reference }), [ui, reference]);
   useEffect(() => {
-    if (ui?.reportApprovalPreview === undefined || preview === undefined)
+    if (ui?.reportApprovalPreview === undefined || reference === undefined)
       return;
     let active = true;
     const cards = open.get(ui) ?? new Map<object, PreviewOwner>();
     open.set(ui, cards);
     cards.set(key, {
-      reference: { recordId: preview.recordId, revision: preview.revision },
+      reference: { recordId: reference.recordId, revision: reference.revision },
       request: undefined,
       receive: (text) => {
         if (active) setCredit(text === null ? undefined : { key, text });
@@ -74,8 +65,26 @@ export function useApprovalPreview(
       report();
       if (cards.size === 0) open.delete(ui);
     };
-  }, [ui, preview, key]);
-  return card && preview && credit?.key === key
-    ? { cardKey: card.key, text: credit.text }
+  }, [ui, reference, key]);
+  return credit?.key === key ? credit.text : undefined;
+}
+
+/** Report only cards actually drawn, never the first pending record in a list. */
+export function useApprovalPreview(
+  ui: Pick<HostUi, "reportApprovalPreview"> | undefined,
+  card: ApprovalCardController | undefined,
+  shown: boolean,
+) {
+  const drawn = useSyncExternalStore(
+    card?.subscribe ?? silent,
+    card?.snapshot ?? nothing,
+  );
+  const preview =
+    shown && drawn?.state.step !== "sending" && drawn?.state.step !== "over"
+      ? card?.preview
+      : undefined;
+  const text = useApprovalCredit(ui, preview);
+  return card && preview && text !== undefined
+    ? { cardKey: card.key, text }
     : undefined;
 }

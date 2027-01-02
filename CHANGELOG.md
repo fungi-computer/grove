@@ -1,5 +1,35 @@
 # @fungi.computer/grove
 
+## 0.55.17
+
+### Patch Changes
+
+- Changes since 0.55.16:
+
+  - fix: preserve credit refusal recovery across existing cards
+  - fix: keep credit refusals truthful and explicitly retryable
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.7.11
+  - @fungi.computer/agar@0.69.3
+  - @fungi.computer/approvals@0.10.3
+  - @fungi.computer/cairn@0.1.4
+  - @fungi.computer/darkroom@0.17.24
+  - @fungi.computer/parakeet@0.39.16
+  - @fungi.computer/shiitake@0.37.0
+  - @fungi.computer/knapsack@0.7.14
+  - @fungi.computer/session-wire@0.3.20
+  - @fungi.computer/shiitake-extensions@0.25.4
+  - @fungi.computer/sprite@0.2.8
+  - @fungi.computer/caps@0.31.0
+  - @fungi.computer/sprite-zdog@0.4.1
+
 ## 0.55.16
 
 ### Patch Changes
